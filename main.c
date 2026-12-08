@@ -219,6 +219,7 @@ static THD_FUNCTION(Thread1, arg)
   ui_init();
   //Initialize graph plotting
   plot_init();
+  ss_start();                         // SpecStik screens on power-up
 
 #ifdef __SD_CARD_LOAD__
   sd_card_load_config("autoload.ini");

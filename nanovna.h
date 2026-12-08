@@ -92,6 +92,13 @@
 #define __LIMITS__
 #define __CURVE_EDIT__
 #ifdef TINYSA3
+// SpecStik: the Basic's flash is full, these expert extras make room for the easy screens
+#undef __CURVE_EDIT__
+#undef __LINEARITY__
+#undef __QUASI_PEAK__
+#undef __CHANNEL_POWER__
+#undef __LISTEN__
+#undef __DRAW_LINE__
 #define __HAS_DFU__
 #define __MCU_CLOCK_SHIFT__
 #define __HAM_BAND__
@@ -1668,6 +1675,12 @@ void set_numeric_value(void);
 void ui_measure(int m, int argc, char *argv[]);
 
 void ui_mode_normal(void);
+// SpecStik easy screens (ss_ui.c)
+bool ss_ui_process(void);
+bool ss_draw(bool flush);
+bool ss_active(void);
+void ss_enter(void);
+void ss_start(void);
 void ui_mode_menu(void);
 void menu_push_lowoutput(void);
 void menu_push_highoutput(void);

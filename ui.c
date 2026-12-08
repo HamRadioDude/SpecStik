@@ -5834,7 +5834,16 @@ const menuitem_t menu_mode[] = {
 };
 #endif
 
+static UI_FUNCTION_CALLBACK(menu_specstik_cb)
+{
+  (void)data;
+  (void)item;
+  ui_mode_normal();
+  ss_enter();
+}
+
 static const menuitem_t menu_top[] = {
+  { MT_CALLBACK, 0,                "SPECSTIK", menu_specstik_cb},
   { MT_ADV_CALLBACK,0,             "PAUSE",    menu_pause_acb},
   { MT_SUBMENU,  0, "PRESET",       menu_load_preset},
   { MT_SUBMENU,  0, "FREQUENCY",    menu_stimulus},
@@ -8916,6 +8925,7 @@ static uint16_t previous_button_state = 0;
 void
 ui_process(void)
 {
+  if (ss_ui_process()) return;       // SpecStik screens
 #ifdef __USE_SD_CARD__
   // SD icon repeat, only from the normal screen: a capture would close an open menu
   if (sd_repeat && setting.interval && ui_mode == UI_NORMAL && !UI_OFF &&
@@ -9056,3 +9066,5 @@ int check_touched(void)
 }
 
 #pragma GCC pop_options
+
+#include "ss_ui.c"

@@ -1442,6 +1442,7 @@ draw_all_cells(bool flush_markmap)
 void
 draw_all(bool flush)
 {
+  if (ss_draw(flush)) { redraw_request = 0; return; }   // SpecStik owns the screen
   if (isFullScreenMode()) return;
 #ifdef __LEVEL_METER__
   level_text[0] = 0;    // Clear level text
