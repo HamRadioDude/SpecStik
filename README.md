@@ -115,7 +115,7 @@ Check the download against `SHA256SUMS-<version>.txt` from the release:
 
 ## Build
 
-    git clone --recursive <this repository>
+    git clone --recursive https://github.com/HamRadioDude/SpecStik.git
     cd SpecStik
     ./ss_build.sh            # both models -> release/
 
