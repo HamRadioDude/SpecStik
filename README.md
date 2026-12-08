@@ -1,137 +1,135 @@
-tinySA - tiny Spectrum Analyzer
-==========================================================
+# SpecStik
 
-[![GitHub release](http://img.shields.io/github/release/erikkaashoek/tinySA.svg?style=flat)][release]
-[![CircleCI](https://circleci.com/gh/erikkaashoek/tinySA.svg?style=shield)](https://circleci.com/gh/erikkaashoek/tinySA)
+**So easy, a ham radio dude can do it.**
 
-[release]: https://github.com/erikkaashoek/tinySA/releases
+SpecStik is firmware for the tinySA spectrum analyzer. It adds large, simple screens for the jobs hams do most: checking a transmitter's power and harmonics, scanning a band, sorting real signals from fake ones, testing a receiver and hunting down RFI. All the normal tinySA menus are still there, one tap away.
 
-<div align="center">
-<img src="/doc/tinySA.jpg" width="480px">
-</div>
+It works on both models:
 
-# About
+| Model | Chip | Screen | File |
+|---|---|---|---|
+| tinySA (Basic) | STM32F072 | 2.8" 320x240 | `SpecStik-Basic-<version>.bin` |
+| tinySA Ultra / Ultra+ | STM32F303 | 4" 480x320 | `SpecStik-Ultra-<version>.bin` |
 
-tinySA is very tiny handheld Spectrum Analyzer (SA). It is
-standalone with lcd display, portable device with battery. This
-project aim to provide an useful instrument for the RF 
-enthusiast.
+SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinySA) by Erik Kaashoek. Its screen and font code comes from [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick), the easy firmware for the NanoVNA.
 
-This repository contains source of tinySA firmware.
+> **Pre-release.** The screens have been checked in a PC simulator but not yet on every hardware version. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
 
-# Support
+![Home screen, tinySA Ultra](docs/screenshots/ultra/01-home.png)
 
-General tinySA support questions should be posted here: https://groups.io/g/tinysa/messages
+## What's on the Home screen
 
-Use github issue list only for firmware bugs and preferrably cross post to: https://groups.io/g/tinysa/messages
+| Screen | What it does |
+|---|---|
+| **TX Check** | Shows your transmitter's power in watts and its 2nd and 3rd harmonics in dBc, with PASS/CHECK against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. |
+| **Is It Real?** | Tap a signal and the tinySA runs three quick tests. The answer is REAL SIGNAL, OVERLOAD (made inside the tinySA by a strong signal), INSIDE THE tinySA, or IMAGE / SPUR. |
+| **Band Scan** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
+| **Signal Gen** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
+| **RFI Hunt** | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. |
+| **Health Check** | Guided Level Cal, Self Test, Touch Cal, and "Fix my tinySA" (factory reset, for when the trace is a flat line). |
+| **Expert** | The normal tinySA screens and menus. To come back, choose **SPECSTIK** at the top of the main menu. |
 
-## Prepare ARM Cross Tools
+Every screen works by touch. You can also use the jog switch: up and down move between buttons, a press selects, and a long press goes Back.
 
-The released firmware is built with **Arm GNU Toolchain 11.3.Rel1** (arm-none-eabi-gcc 11.3.1 20220712), on Windows the "GNU Tools ARM Embedded\11.3 2022.08" toolchain of ChibiStudio. Use exactly this version. Parts of the firmware depend on how fast the compiled code runs, and firmware built with other gcc versions is known to show noise or fail the self test (issues #70 and #152).
+### TX Check
 
-All versions are on the [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) page. Check the version in use with
+| 1. Radio power | 2. Attenuators | 3. Live |
+|---|---|---|
+| ![](docs/screenshots/ultra/02-tx-power.png) | ![](docs/screenshots/ultra/03-tx-atten.png) | ![](docs/screenshots/ultra/06-tx-live.png) |
 
-    $ arm-none-eabi-gcc --version
+**Never connect a radio directly to the tinySA.** Put a 30 dB attenuator on the tinySA and add power attenuators rated for the full transmit power in front of it. TX Check suggests a total (about 50 dB for 5 W, up to 65 dB for 100 W), which puts the tinySA input near -15 dBm, the level the [tinySA wiki](https://tinysa.org/wiki/pmwiki.php?n=Main.Transmitters) recommends for measuring harmonics. Use FM or CW so the carrier is steady.
 
-### MacOSX
+The PASS/CHECK limits are the US rules for transmitters installed after 2003: 43 dB below the carrier under 30 MHz; between 30 and 225 MHz, 60 dB, or for 25 W and less, 40 dB and no more than 25 µW. Above 225 MHz there is no fixed US limit, so SpecStik shows the dBc value only. Check your own country's rules.
 
-Install the cross tools and the firmware updating tool.
+### Band Scan, Is It Real?, RFI Hunt, Signal Gen
 
-    $ curl -LO https://developer.arm.com/-/media/Files/downloads/gnu/11.3.rel1/binrel/arm-gnu-toolchain-11.3.rel1-darwin-x86_64-arm-none-eabi.tar.xz
-    $ sudo tar xfJ arm-gnu-toolchain-11.3.rel1-darwin-x86_64-arm-none-eabi.tar.xz -C /usr/local
-    $ PATH=/usr/local/arm-gnu-toolchain-11.3.rel1-darwin-x86_64-arm-none-eabi/bin:$PATH
-    $ brew install dfu-util
+| Band Scan | Is It Real? | RFI Hunt | Signal Gen |
+|---|---|---|---|
+| ![](docs/screenshots/ultra/08-band-scan.png) | ![](docs/screenshots/ultra/09-is-it-real.png) | ![](docs/screenshots/ultra/12-rfi-hunt.png) | ![](docs/screenshots/ultra/11-signal-gen.png) |
 
-### Linux (ubuntu)
+How **Is It Real?** decides:
 
-    $ wget https://developer.arm.com/-/media/Files/downloads/gnu/11.3.rel1/binrel/arm-gnu-toolchain-11.3.rel1-x86_64-arm-none-eabi.tar.xz
-    $ sudo tar xfJ arm-gnu-toolchain-11.3.rel1-x86_64-arm-none-eabi.tar.xz -C /usr/local
-    $ PATH=/usr/local/arm-gnu-toolchain-11.3.rel1-x86_64-arm-none-eabi/bin:$PATH
-    $ sudo apt install -y dfu-util
+1. It measures the signal, then measures again with 10 dB of the tinySA's own attenuator switched in. The tinySA corrects its readings for its attenuator, so a real signal reads the same both times.
+   - If the reading drops by more than 3 dB, the signal is an overload product, made inside the tinySA by a strong signal.
+   - If the reading rises, the signal doesn't come from the antenna.
+2. It turns spur reduction on, which shifts the tinySA's IF. If the signal disappears, it's an image or spur.
 
-## Fetch source code
+On the Basic it also warns about multiples of 48 MHz, which is the tinySA's own clock.
 
-Fetch source and submodule.
+### tinySA Basic
 
-    $ git clone https://github.com/erikkaashoek/tinySA.git
-    $ cd tinySA
-    $ git submodule update --init --recursive
+The Basic gets the same screens with its own fonts.
+
+| Home | TX Check | Band Scan |
+|---|---|---|
+| ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/08-band-scan.png) |
+
+The Basic's flash memory was full. To make room for SpecStik, these rarely used Expert extras are left out of the Basic build: curve edit, linearity, quasi-peak, channel power, listen and the level line. Everything else in the normal tinySA menus is unchanged. The Ultra keeps all of its features.
+
+On the Basic, bands above 350 MHz use the **HIGH** jack (TX Check tells you which jack to use). Harmonics are measured on the LOW input only, so they're shown up to 350 MHz.
+
+All screenshots are in [docs/screenshots](docs/screenshots).
+
+## Install
+
+Your settings, calibration and presets stay as they are when you install SpecStik.
+
+**tinySA Ultra, from the SD card:**
+
+1. Copy `SpecStik-Ultra-<version>.bin` to the root folder of the SD card. You can do this on the tinySA itself with STORAGE > USB DISK; eject the drive when the copy is done.
+2. Choose STORAGE > UPDATE FIRMWARE, pick the file and confirm.
+3. Wait about 10 seconds while it restarts. Don't switch the tinySA off or remove the card during the update.
+
+**Either model, over USB (DFU):**
+
+1. Put the tinySA in DFU mode: CONFIG > DFU, or hold the jog button while switching it on.
+2. Flash the file with dfu-util, or with any tool that can program STM32 DFU devices:
+
+       dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D SpecStik-Basic-<version>.bin
+
+To go back to the stock firmware, flash a stock tinySA `.bin` the same way.
+
+Check the download against `SHA256SUMS-<version>.txt` from the release:
+
+    sha256sum -c SHA256SUMS-<version>.txt
 
 ## Build
 
-Just make in the directory.
+    git clone --recursive <this repository>
+    cd SpecStik
+    ./ss_build.sh            # both models -> release/
 
-    $ make
+You need `gcc-arm-none-eabi` and `make` (see [README-tinySA.md](README-tinySA.md)). The build uses UTC and the last commit's time, so the same source always gives the same `.bin`.
 
-For tinySA Ultra use this command
+Most of the code is built for size (`-Os`). The radio and LCD drivers keep the stock `-Og` so their timing doesn't change.
 
-    $ make TARGET="F303"
+### See the screens on a PC
 
-### Build firmware using docker
+    make -C tools/sim        # -> tools/sim/out/basic, tools/sim/out/ultra
 
-Using [this docker image](https://hub.docker.com/r/edy555/arm-embedded) and without installing arm toolchain, you can build the firmware. Note that this image has gcc 8.2, not the release toolchain (see above).
+The simulator runs the real screen code (`ss_ui.c`) against a picture of the screen, with made-up sweep data. The screenshots on this page come from it. It needs a C compiler and Python 3 with Pillow.
 
-    $ cd tinySA
-    $ docker run -it --rm -v $(PWD):/work edy555/arm-embedded:8.2 make
+### Where the code is
 
-## Flash firmware
+| File | What |
+|---|---|
+| `ss_ui.c` | All SpecStik screens. It's included from `ui.c`; the hooks are in `ui_process()`, `draw_all()` and the sweep thread start. |
+| `dt_fonts.c`, `dt_fonts.h` | Anti-aliased fonts from DipStick (Ultra only). |
+| `tools/sim/` | PC simulator. |
+| `ss_build.sh`, `tools/fw_crc.py` | Release build. The script also sets the CRC that the Ultra's SD card update checks. |
 
-First, make device enter DFU mode by one of following methods.
+SpecStik keeps its own few settings (last band, attenuation, radio power, tone) in a spare word of the tinySA config, so the config layout is unchanged.
 
-* Jumper BOOT0 pin at powering device
-* Select menu Config->DFU (needs recent firmware)
+## Bugs and ideas
 
-Then, flash firmware using dfu-util via USB.
+Please use [GitHub Issues](../../issues) for bug reports and feature requests. Include your model (Basic, Ultra or Ultra+), its hardware version (CONFIG > VERSION) and the SpecStik version (Home screen, top right).
 
-    $ dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D build/ch.bin
+## Credits and licence
 
-Or simply use make.
+- tinySA firmware: Erik Kaashoek, <https://github.com/erikkaashoek/tinySA>
+- NanoVNA firmware, which the tinySA firmware grew from: edy555
+- DipStick screen and font code: <https://github.com/HamRadioDude/NanoVNA-DipStick>
 
-    $ make flash
+SpecStik is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
 
-### Update from the SD card (tinySA Ultra)
-
-The tinySA Ultra can install a new firmware from its SD card, without DFU:
-
-1. Copy the firmware `.bin` file to the root folder of the SD card, for example with STORAGE→USB DISK. Eject the drive when the copy is done.
-2. Select STORAGE→UPDATE FIRMWARE, pick the file and confirm with UPDATE.
-3. The tinySA checks the file, programs it in about 10 seconds and restarts. Do not switch it off or remove the SD card during the update. If the card is removed anyway, the update waits and continues when it is inserted again.
-
-Settings, calibration and presets are kept. The shell command `fwupdate {file}` checks a file without changing anything, `fwupdate {file} flash` installs it.
-
-Only firmware that contains the update header (from this version on) can be installed from the SD card; older versions and the tinySA basic firmware are refused. If an update is interrupted, the tinySA does not start: hold the jog button while switching on to enter DFU mode and flash the firmware with a PC as above.
-
-## Companion Tools
-
-There are several numbers of great companion PC tools from third-party.
-
-* [Soon to come](https://github.com/erikkaashoek/tinySA-Win) by Erik
-* [tinySASaver](https://github.com/erikkaashoek/tinySA-saver) by Erik
-
-## Documentation
-
-* [tinySA User Guide](https://tinySA.org/wiki/)
-
-## Reference
-
-* [Specification](https://tinysa.org/wiki/pmwiki.php?n=Main.Specification)
-* [Technical info](https://tinysa.org/wiki/pmwiki.php?n=Main.TechnicalDescription)
-
-## Note
-
-tinySA is a trademark owned by its respective owner. Unauthorized use the the name tinySA not permitted
-
-## Authorized Distributor
-
-* [See the Wiki](https://tinysa.org/wiki/pmwiki.php?n=Main.Buying)
-
-## Credit
-
-* [@erikkaashoek](https://github.com/erikkaashoek)
-
-### Contributors
-
-* [@edy555](https://github.com/edy555)
-* [@hugen79](https://github.com/hugen79)
-* [@cho45](https://github.com/cho45)
-* [@DiSlord](https://github.com/DiSlord/)
+The fonts are converted from Atkinson Hyperlegible (SIL Open Font License 1.1) and DejaVu Sans; see [FONTS-LICENSE.md](FONTS-LICENSE.md). "tinySA" is the name of Erik Kaashoek's product. SpecStik is an independent firmware and is not made or supported by the tinySA project.

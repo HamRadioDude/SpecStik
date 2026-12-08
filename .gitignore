@@ -20,3 +20,11 @@ Rubbish*
 desktop.ini
 *.xml
 .megaignore
+# SpecStik
+release/
+tools/sim/out/
+*.su
+!ss_build.sh
+!tools/*.py
+!tools/sim/*.py
+!docs/screenshots/**/*.png

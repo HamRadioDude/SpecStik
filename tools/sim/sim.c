@@ -1,0 +1,180 @@
+/*
+ * SpecStik PC simulator: runs the real screen code (ss_ui.c) against a
+ * frame buffer and writes one PPM image per screen, with made-up sweep
+ * data. Used for layout checks and the README screenshots.
+ *
+ *   make -C tools/sim      (see Makefile there)
+ *
+ * GPL v3 or later, like the rest of the firmware.
+ */
+#include "nanovna.h"
+#include <stdlib.h>
+
+pixel_t spi_buffer[SPI_BUFFER_SIZE];
+pixel_t foreground_color, background_color;
+static pixel_t fb[LCD_WIDTH * LCD_HEIGHT];
+static int overflow;                       // drawing outside the screen
+
+static void put(int x, int y, pixel_t c) {
+  if (x < 0 || y < 0 || x >= LCD_WIDTH || y >= LCD_HEIGHT) { overflow++; return; }
+  fb[y * LCD_WIDTH + x] = c;
+}
+void ili9341_bulk(int x, int y, int w, int h) { for (int i = 0; i < w * h; i++) put(x + i % w, y + i / w, spi_buffer[i]); }
+void ili9341_fill(int x, int y, int w, int h) { for (int i = 0; i < w * h; i++) put(x + i % w, y + i / w, background_color); }
+void ili9341_set_background(uint16_t idx) { (void)idx; background_color = 0; }
+void ili9341_clear_screen(void) { memset(fb, 0, sizeof fb); }
+#ifndef TINYSA4
+static void blit(int x, int y, int w, int h, const uint8_t *bits) {
+  int bw = (w + 7) / 8;
+  for (int r = 0; r < h; r++) for (int c = 0; c < w; c++)
+    put(x + c, y + r, (bits[r * bw + c / 8] & (0x80 >> (c & 7))) ? foreground_color : background_color);
+}
+void ili9341_drawstring_7x13(const char *s, int x, int y) {
+  for (; *s; s++) { int w = bFONT_GET_WIDTH((uint8_t)*s); blit(x, y, w, bFONT_GET_HEIGHT, bFONT_GET_DATA((uint8_t)*s)); x += w; }
+}
+void ili9341_drawstring_10x14(const char *s, int x, int y) {
+  for (; *s; s++) { int w = wFONT_GET_WIDTH((uint8_t)*s); blit(x, y, w <= 8 ? 9 : w, wFONT_GET_HEIGHT, wFONT_GET_DATA((uint8_t)*s)); x += w; }
+}
+int ili9341_drawstring_size(const char *s, int x, int y, uint8_t size, int x_max) {
+  (void)x_max;
+  for (; *s; s++) {
+    const uint8_t *d = wFONT_GET_DATA((uint8_t)*s);
+    int w = wFONT_GET_WIDTH((uint8_t)*s);
+    for (int r = 0; r < wFONT_GET_HEIGHT; r++) {
+      uint16_t bits = (d[r * 2] << 8) | d[r * 2 + 1];
+      for (int c = 0; c < w; c++) for (int i = 0; i < size; i++) for (int j = 0; j < size; j++)
+        put(x + c * size + j, y + r * size + i, (bits & (0x8000 >> c)) ? foreground_color : background_color);
+    }
+    x += w * size;
+  }
+  return x;
+}
+#endif
+int plot_printf(char *str, int size, const char *fmt, ...) {
+  va_list ap; va_start(ap, fmt); int n = vsnprintf(str, size, fmt, ap); va_end(ap); return n;
+}
+
+// Analyzer stand-ins
+uint8_t sweep_mode;
+int sweep_points = POINTS_COUNT;
+float actual_t[POINTS_COUNT];
+freq_t maxFreq = 800000000;
+#ifdef TINYSA4
+freq_t NORMAL_MAX_FREQ = 800000000;
+bool ui_off;
+#endif
+bool dirty;
+uint8_t in_selftest;
+setting_t setting;
+config_t config;
+uint16_t redraw_request;
+volatile uint8_t operation_requested;
+static freq_t f0 = 144000000, f1 = 148000000;
+freq_t getFrequency(uint16_t i) { return f0 + (f1 - f0) * i / (sweep_points - 1); }
+void reset_settings(int m) { (void)m; }
+void set_unit(int u) { (void)u; }
+void set_external_gain(float g) { (void)g; }
+void set_extra_lna(int t) { (void)t; }
+void set_sweep_frequency(int type, freq_t f) {
+  static freq_t c, s;
+  if (type == ST_START) f0 = f; else if (type == ST_STOP) f1 = f;
+  else { if (type == ST_CENTER) c = f; else s = f; if (s) { f0 = c - s / 2; f1 = c + s / 2; } }
+}
+void set_attenuation(float a) { (void)a; }
+void set_auto_attenuation(void) {}
+void set_spur(int v) { (void)v; }
+void set_level(float l) { (void)l; }
+float level_min(void) { return -115; }
+float level_max(void) { return -10; }
+void set_modulation(int m) { (void)m; }
+int config_save(void) { return 0; }
+void clear_all_config_prop_data(void) {}
+void NVIC_SystemReset(void) {}
+void pwm_start(int f) { (void)f; }
+void pwm_stop(void) {}
+void touch_cal_exec(void) {}
+void ui_mode_normal(void) {}
+int btn_check(void) { return 0; }
+int btn_wait_release(void) { return 0; }
+int touch_check(void) { return 0; }
+void touch_position(int *x, int *y) { *x = *y = 0; }
+void touch_wait_release(void) {}
+void touch_start_watchdog(void) {}
+
+#include "../../ss_ui.c"
+
+// Made-up spectrum: noise plus carriers (MHz, dBm)
+static void spectrum(const float *mhz, const float *dbm, int n) {
+  srand(1);
+  for (int i = 0; i < sweep_points; i++) {
+    float f = getFrequency(i) / 1e6f, v = -102.0f + (rand() % 60) / 10.0f;
+    for (int k = 0; k < n; k++) {
+      float d = (f - mhz[k]) / ((f1 - f0) / 1e6f / 150.0f);
+      float s = dbm[k] - 6.0f * d * d;
+      if (s > v) v = s;
+    }
+    actual_t[i] = v;
+  }
+}
+
+static void save(const char *dir, const char *name) {
+  char path[256];
+  snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+  FILE *f = fopen(path, "wb");
+  if (!f) { perror(path); exit(1); }
+  fprintf(f, "P6\n%d %d\n255\n", LCD_WIDTH, LCD_HEIGHT);
+  for (int i = 0; i < LCD_WIDTH * LCD_HEIGHT; i++) {
+    uint16_t v = fb[i]; v = (uint16_t)((v >> 8) | (v << 8));   // LCD byte order -> RGB565
+    uint8_t rgb[3] = {(uint8_t)((v >> 11) << 3), (uint8_t)(((v >> 5) & 63) << 2), (uint8_t)((v & 31) << 3)};
+    fwrite(rgb, 1, 3, f);
+  }
+  fclose(f);
+  printf("%-14s %s\n", name, overflow ? "DRAWS OFF SCREEN" : "ok");
+  overflow = 0;
+}
+
+static void show(const char *dir, const char *name) {
+  S.dirty = true;
+  ss_render();
+  save(dir, name);
+}
+
+int main(int argc, char **argv) {
+  const char *dir = argc > 1 ? argv[1] : ".";
+  ss_start();
+  show(dir, "01-home");
+  S.focus = 0;
+  ss_go(SC_TX_POWER); show(dir, "02-tx-power");
+  S.power = 1; S.atten = 50; ss_go(SC_TX_ATTEN); show(dir, "03-tx-atten");
+  S.bfor = BF_TX; ss_go(SC_BANDS); show(dir, "04-bands");
+  S.band = 11; ss_go(SC_TX_READY); show(dir, "05-tx-ready");
+  // TX Check live: 5 W on 146.52 MHz through 50 dB
+  ss_go(SC_TX_LIVE);
+  S.fund = 36.9f; S.ffund = 146520000; S.h[0] = -27.0f; S.h[1] = -31.0f; S.atten = 50;
+  show(dir, "06-tx-live");
+  S.fund = 52.0f; show(dir, "07-tx-danger");
+  S.fund = 36.9f;
+  // Band Scan 2m
+  float m[] = {146.52f, 145.15f, 147.06f}, d[] = {-38.0f, -71.0f, -64.0f};
+  set_sweep_frequency(ST_START, 143800000); set_sweep_frequency(ST_STOP, 148200000);
+  spectrum(m, d, 3);
+  S.bfor = BF_SCAN; S.peak = -38.0f; ss_go(SC_SCAN); S.mark = 296; show(dir, "08-band-scan");
+  // Is It Real?
+  S.fmark = 145150000; S.verdict = RV_OVERLOAD; S.step = 3; ss_go(SC_REAL); show(dir, "09-is-it-real");
+  S.verdict = RV_REAL; S.fmark = 146520000; show(dir, "10-real-signal");
+  // Generator
+  S.band = 9; S.gf = 28400000; S.glevel = 9; S.gon = 1; S.gmod = 1; ss_go(SC_GEN); show(dir, "11-signal-gen");
+  // RFI Hunt
+  set_sweep_frequency(ST_START, 1000000); set_sweep_frequency(ST_STOP, 30000000);
+  float m2[] = {7.08f, 14.2f}, d2[] = {-61.0f, -79.0f};
+  spectrum(m2, d2, 2);
+  S.hrange = 0; S.peak = -70.0f; S.maxhold = -55.0f; ss_go(SC_HUNT); S.newdata = true; show(dir, "12-rfi-hunt");
+  ss_go(SC_HEALTH); show(dir, "13-health");
+  ss_go(SC_HC_CAL); show(dir, "14-level-cal");
+  S.reset_arm = 1; ss_go(SC_HC_RESET); show(dir, "15-factory-reset");
+#ifdef TINYSA4
+  ss_go(SC_ULTRA); show(dir, "16-ultra-mode");
+#endif
+  ss_go(SC_ABOUT); show(dir, "17-about");
+  return 0;
+}
