@@ -636,16 +636,24 @@ static void scr_tx_ready(void) {
   }
 }
 
-// US FCC 97.307 limits for the harmonic of a transmitter on f: 1 pass, 0 fail, -1 no fixed limit
-static int ss_harm_ok(freq_t f, float fund, float harm) {
+// US FCC 97.307 limits for the harmonic of a transmitter on f: how many dB better than
+// the limit (negative: worse), or 999 when there is no fixed limit (above 225 MHz)
+static float ss_min(float a, float b) { return a < b ? a : b; }
+static float ss_max(float a, float b) { return a > b ? a : b; }
+static float ss_harm_margin(freq_t f, float fund, float harm) {
   float dbc = fund - harm;
-  if (f < 30000000) return dbc >= 43.0f;
+  if (f < 30000000) return dbc - 43.0f;
   if (f <= 225000000) {
     if (ss_watts(fund) <= 25.0f)                         // 25 W or less: 40 dB and 25 uW, or 10 uW
-      return (dbc >= 40.0f && harm <= -16.0f) || harm <= -20.0f;
-    return dbc >= 60.0f;
+      return ss_max(ss_min(dbc - 40.0f, -16.0f - harm), -20.0f - harm);
+    return dbc - 60.0f;
   }
-  return -1;
+  return 999.0f;
+}
+enum { HV_NONE, HV_PASS, HV_CHECK, HV_FAIL };
+static int ss_harm_verdict(freq_t f, float fund, float harm) {
+  float m = ss_harm_margin(f, fund, harm);
+  return m > 900.0f ? HV_NONE : m >= 0.0f ? HV_PASS : m >= -3.0f ? HV_CHECK : HV_FAIL;
 }
 static bool ss_harm_measurable(freq_t f) {
 #ifdef TINYSA4
@@ -721,23 +729,27 @@ static void scr_tx_live(void) {
   else ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, "Input level OK. Keep the radio keyed.");
   y += LINE_H(T_SMALL);
   // Harmonics
+  int worst = HV_NONE;
   for (int k = 0; k < 2; k++) {
     freq_t f = (freq_t)(k + 2) * S.ffund;
     const char *v; pixel_t c = C_TEXT;
     if (S.h[k] < -250.0f) { plot_printf(b, sizeof b, "%s harmonic: can't measure here", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; }
     else if (S.h[k] < -150.0f) { plot_printf(b, sizeof b, "%s harmonic: measuring...", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; }
     else {
-      int ok = ss_harm_ok(S.ffund, S.fund, S.h[k]);
+      static const char *const vn[] = {"", "PASS", "CHECK", "FAIL"};
+      static const pixel_t vc[] = {C_TEXT, C_GOOD, C_WARN, C_BAD};
+      int hv = ss_harm_verdict(S.ffund, S.fund, S.h[k]);
+      if (hv > worst) worst = hv;
       plot_printf(b, sizeof b, "%s harmonic: %d dBc", k ? "3rd" : "2nd", -(int)(S.fund - S.h[k] + 0.5f));
-      v = ok > 0 ? "PASS" : ok == 0 ? "CHECK" : "";
-      c = ok > 0 ? C_GOOD : ok == 0 ? C_BAD : C_TEXT;
+      v = vn[hv]; c = vc[hv];
     }
     (void)f;
     ss_textf(S_PAD, y, 0, T_BIG, c, C_BG, SW * 3 / 4, b);
     ss_textf(SW - S_PAD, y, 2, T_BIG, c, C_BG, SW / 4 - S_PAD, v);
     y += LINE_H(T_BIG);
   }
-  ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, S.ffund < 225000000 ? "US FCC 97.307 limits. Check local rules." : "No fixed US limit above 225 MHz.");
+  ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, S.ffund >= 225000000 ? "No fixed US limit above 225 MHz." :
+           worst >= HV_CHECK ? "Add 10 dB of pads and measure again to be sure." : "US FCC 97.307 limits. Check local rules.");
   S.live = true;
 }
 
@@ -1040,15 +1052,43 @@ static void scr_hc_reset(void) {
 }
 
 //------------------------------------------------------------------------------
-// ABOUT
+// ABOUT: credits and the two QR codes (Buy Me a Coffee, Dude Tested on YouTube)
 //------------------------------------------------------------------------------
+#include "dt_qr.h"
+// A QR code on a light square (scanners need the light margin), sc px per module
+static void ss_qr(int x, int y, const dt_qr_t *q, int sc) {
+  int n = q->n;
+  ss_fill(x, y, (n + 4) * sc, (n + 4) * sc, C_TEXT);
+  for (int r = 0; r < n; r++)
+    for (int c = 0; c < n; ) {
+      if (!(q->bits[r * q->stride + c / 8] & (0x80 >> (c & 7)))) { c++; continue; }
+      int c0 = c;                                        // a run of dark modules: one fill
+      while (c < n && (q->bits[r * q->stride + c / 8] & (0x80 >> (c & 7)))) c++;
+      ss_fill(x + (c0 + 2) * sc, y + (r + 2) * sc, (c - c0) * sc, sc, C_BG);
+    }
+}
 static void scr_about(void) {
   ss_title("About", NULL);
-  int y = ss_para(S_TOP, T_BIG, C_ACCENT, SS_NAME " " SS_VERSION);
-  y = ss_para(y, T_SMALL, C_MUTED, VERSION);
-  y = ss_para(y, T_SMALL, C_TEXT, "So easy, a ham radio dude can do it.\nBased on the tinySA firmware by Erik Kaashoek,\nwhich grew from the NanoVNA firmware by edy555.\nScreens from the DipStick project.");
-  ss_para(y, T_SMALL, C_MUTED, "Free software: GPL v3 or later. No warranty.\nNormal tinySA menus: Expert on the Home screen.\nBack here from them: SPECSTIK in the top menu.");
+  int y = ss_para(S_TOP, T_BIG, C_ACCENT, SS_NAME " by Dude Tested");
+  y = ss_para(y, T_SMALL, C_TEXT, "So easy a \"Ham Radio Dude\" could do it.");
+  y = ss_para(y, T_SMALL, C_MUTED, "Based on tinySA by Erik Kaashoek. GPL v3.\n" VERSION);
+  if (S.pass == P_DRAW && !S.live) {
+#ifdef TINYSA4
+    int sc = 3;
+#else
+    int sc = 2;
+#endif
+    int qs = (dt_qr_coffee.n + 4) * sc, gap = SW / 2;
+    int x1 = SW / 4 - qs / 2, x2 = x1 + gap;
+    ss_qr(x1, y, &dt_qr_coffee, sc);
+    ss_qr(x2, y, &dt_qr_youtube, sc);
+    y += qs + S_PAD / 2;
+    ss_text(SW / 4, y, 1, T_SMALL, C_TEXT, C_BG, "Buy me a coffee");
+    ss_text(SW / 4 + gap, y, 1, T_SMALL, C_TEXT, C_BG, "Subscribe: Dude Tested");
+  }
   if (ss_back()) ss_go(SC_HOME);
+  ss_key(1, NULL); ss_key(2, NULL);
+  if (ss_key(3, "Expert")) ss_expert();
 }
 
 //------------------------------------------------------------------------------

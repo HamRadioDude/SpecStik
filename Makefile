@@ -182,7 +182,7 @@ CSRC = $(STARTUPSRC) \
        usb_msc.c \
        fw_update.c \
        NANOVNA_STM32_F303/adc.c \
-       main.c plot.c ui.c ili9341.c tlv320aic3204.c si5351.c numfont20x22.c Font5x7.c Font10x14.c flash.c si4468.c  Font7x13b.c rtc.c dt_fonts.c
+       main.c plot.c ui.c ili9341.c tlv320aic3204.c si5351.c numfont20x22.c Font5x7.c Font10x14.c flash.c si4468.c  Font7x13b.c rtc.c dt_fonts.c dt_qr.c
 else
 CSRC = $(STARTUPSRC) \
        $(KERNSRC) \
@@ -194,7 +194,7 @@ CSRC = $(STARTUPSRC) \
        $(STREAMSSRC) \
        usbcfg.c \
        NANOVNA_STM32_F072/adc.c \
-       main.c plot.c ui.c ili9341.c numfont20x22.c Font5x7.c Font10x14.c flash.c si4432.c  Font7x13b.c
+       main.c plot.c ui.c ili9341.c numfont20x22.c Font5x7.c Font10x14.c flash.c si4432.c  Font7x13b.c dt_qr.c
 endif
 
 # C++ sources that can be compiled in ARM or THUMB mode depending on the global

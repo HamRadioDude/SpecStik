@@ -152,6 +152,8 @@ int main(int argc, char **argv) {
   ss_go(SC_TX_LIVE);
   S.fund = 36.9f; S.ffund = 146520000; S.h[0] = -27.0f; S.h[1] = -31.0f; S.atten = 50;
   show(dir, "06-tx-live");
+  S.h[1] = -5.0f; show(dir, "06b-tx-fail");
+  S.h[1] = -31.0f;
   S.fund = 52.0f; show(dir, "07-tx-danger");
   S.fund = 36.9f;
   // Band Scan 2m

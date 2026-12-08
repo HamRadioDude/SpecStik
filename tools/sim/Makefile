@@ -13,12 +13,12 @@ $(OUT)/Font7x13b.c $(OUT)/Font10x14.c: $(OUT)/%: $(ROOT)/%
 	@mkdir -p $(OUT)
 	cp $< $@
 
-$(OUT)/sim-basic: sim.c nanovna.h $(ROOT)/ss_ui.c $(OUT)/Font7x13b.c $(OUT)/Font10x14.c
+$(OUT)/sim-basic: sim.c nanovna.h $(ROOT)/ss_ui.c $(ROOT)/dt_qr.c $(OUT)/Font7x13b.c $(OUT)/Font10x14.c
 	cp nanovna.h $(OUT)/nanovna.h
-	$(CC) $(CFLAGS) -o $@ sim.c $(OUT)/Font7x13b.c $(OUT)/Font10x14.c -lm
+	$(CC) $(CFLAGS) -o $@ sim.c $(ROOT)/dt_qr.c $(OUT)/Font7x13b.c $(OUT)/Font10x14.c -lm
 
-$(OUT)/sim-ultra: sim.c nanovna.h $(ROOT)/ss_ui.c $(ROOT)/dt_fonts.c
-	$(CC) $(CFLAGS) -DTINYSA4 -o $@ sim.c $(ROOT)/dt_fonts.c -lm
+$(OUT)/sim-ultra: sim.c nanovna.h $(ROOT)/ss_ui.c $(ROOT)/dt_fonts.c $(ROOT)/dt_qr.c
+	$(CC) $(CFLAGS) -DTINYSA4 -o $@ sim.c $(ROOT)/dt_fonts.c $(ROOT)/dt_qr.c -lm
 
 basic ultra: %: $(OUT)/sim-%
 	@mkdir -p $(OUT)/$@
