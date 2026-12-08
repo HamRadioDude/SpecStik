@@ -1018,7 +1018,7 @@ static void scr_health(void) {
 }
 static void scr_hc_steps(const char *title, const char *what, uint8_t mode) {
   ss_title(title, NULL);
-  int y = ss_para(S_TOP, T_BIG, C_TEXT, "1. Connect the short cable between the two jacks on top.\n2. Tap Go and wait.\n3. Touch the screen when it says so.");
+  int y = ss_para(S_TOP, T_BIG, C_TEXT, "1. Connect the short cable between the two jacks.\n2. Tap Go and wait.\n3. Touch the screen when it says so.");
   ss_para(y, T_SMALL, C_MUTED, what);
   if (ss_back()) { ss_go(SC_HEALTH); return; }
   ss_key(1, NULL); ss_key(2, NULL);
