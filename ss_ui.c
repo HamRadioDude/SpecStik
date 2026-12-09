@@ -23,7 +23,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.2.0-pre"
+#define SS_VERSION "0.2.1-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -98,7 +98,7 @@ static struct {
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
   uint8_t reset_arm, small, tile, lastv;
   int16_t mark;                             // marker point index, -1 none
-  float fund, h[2], lv[3], peak, maxhold, last;
+  float fund, h[4], lv[3], peak, maxhold, last;
   freq_t ffund, fmark, gf;
 } S;
 
@@ -142,6 +142,12 @@ static const struct { const char *name; uint8_t atten; } ss_powers[] = {
 // Saved in the config's unused word (no layout change): band+1, atten, power+1, flags
 #define SS_CFG ((uint8_t *)&config.dummy)
 #define SSF_SOUND 0x01
+// Harmonics measured by Check my radio: 2nd..5th on the Ultra, 2nd and 3rd on the Basic
+#ifdef TINYSA4
+#define SS_HARM 4
+#else
+#define SS_HARM 2
+#endif
 #define SS_THEME ((SS_CFG[3] >> 1) & 3)
 
 //------------------------------------------------------------------------------
@@ -728,7 +734,8 @@ static void scr_tx_ready(void) {
     set_external_gain(-(float)S.atten);
     S.iatt = 0;
     if (!ss_need_high(KHZ(ss_bands[S.band].hi))) set_attenuation(0);
-    S.phase = 0; S.fund = -200.0f; S.h[0] = S.h[1] = -200.0f; S.ffund = 0;
+    S.phase = 0; S.fund = -200.0f; for (int k = 0; k < SS_HARM; k++) S.h[k] = -200.0f;
+    S.ffund = 0;
     ss_go(SC_TX_LIVE);
   }
 }
@@ -791,14 +798,14 @@ static void ss_tx_data(void) {                           // a sweep has finished
     S.phase = 1;
   } else {
     S.h[S.phase - 1] = ss_max_near((freq_t)(S.phase + 1) * S.ffund, 50000);
-    S.phase = S.phase == 1 ? 2 : 0;
+    S.phase = S.phase < SS_HARM ? S.phase + 1 : 0;
   }
   // next window: a harmonic that can be measured, else back to the band
   while (S.phase) {
     freq_t f = (freq_t)(S.phase + 1) * S.ffund;
     if (ss_harm_measurable(f)) { ss_window(f, 400000); return; }
     S.h[S.phase - 1] = -300.0f;
-    S.phase = S.phase == 1 ? 2 : 0;
+    S.phase = S.phase < SS_HARM ? S.phase + 1 : 0;
   }
   freq_t lo = KHZ(ss_bands[S.band].lo), hi = KHZ(ss_bands[S.band].hi), m = (hi - lo) / 10;
   set_sweep_frequency(ST_START, lo - m); set_sweep_frequency(ST_STOP, hi + m);
@@ -850,24 +857,37 @@ static void scr_tx_live(void) {
   y += LINE_H(T_SMALL);
   // Harmonics
   int worst = HV_NONE, pend = 0, cant = 0;
-  for (int k = 0; k < 2; k++) {
-    freq_t f = (freq_t)(k + 2) * S.ffund;
-    const char *v; pixel_t c = C_TEXT;
-    if (S.h[k] < -250.0f) { plot_printf(b, sizeof b, "%s harmonic: can't measure here", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; cant = 1; }
-    else if (S.h[k] < -150.0f) { plot_printf(b, sizeof b, "%s harmonic: measuring...", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; pend = 1; }
+  static const char *const hn[] = {"2nd", "3rd", "4th", "5th"};
+#ifdef TINYSA4
+#define HFMT(t) "%s: " t                                 // two columns: 2nd, 3rd | 4th, 5th
+#else
+#define HFMT(t) "%s harmonic: " t
+#endif
+  for (int k = 0; k < SS_HARM; k++) {
+    const char *v = ""; pixel_t c = C_MUTED;
+    if (S.h[k] < -250.0f) { plot_printf(b, sizeof b, HFMT("can't measure"), hn[k]); cant = 1; }
+    else if (S.h[k] < -150.0f) { plot_printf(b, sizeof b, HFMT("measuring..."), hn[k]); pend = 1; }
     else {
       static const char *const vn[] = {"", "PASS", "CHECK", "FAIL"};
       static const uint8_t vc[] = {K_TEXT, K_GOOD, K_WARN, K_BAD};
       int hv = ss_harm_verdict(S.ffund, S.fund, S.h[k]);
       if (hv > worst) worst = hv;
-      plot_printf(b, sizeof b, "%s harmonic: %d dBc", k ? "3rd" : "2nd", -(int)(S.fund - S.h[k] + 0.5f));
+      plot_printf(b, sizeof b, HFMT("%d dBc"), hn[k], -(int)(S.fund - S.h[k] + 0.5f));
       v = vn[hv]; c = TH[vc[hv]];
     }
-    (void)f;
+#ifdef TINYSA4
+    int x0 = S_PAD + (k / 2) * (SW / 2), hy = y + (k % 2) * LINE_H(T_BIG), colw = SW / 2 - 2 * S_PAD;
+    ss_textf(x0, hy, 0, T_BIG, c, C_BG, *v ? colw * 7 / 10 : colw, b);   // no verdict: the note gets the whole column
+    if (*v) ss_textf(x0 + colw, hy, 2, T_BIG, c, C_BG, colw * 3 / 10, v);
+#else
     ss_textf(S_PAD, y, 0, T_BIG, c, C_BG, SW * 3 / 4, b);
     ss_textf(SW - S_PAD, y, 2, T_BIG, c, C_BG, SW / 4 - S_PAD, v);
     y += LINE_H(T_BIG);
+#endif
   }
+#ifdef TINYSA4
+  y += 2 * LINE_H(T_BIG);
+#endif
   // One plain answer first; redrawn only when it changes
   int state = pend ? 9 : worst * 2 + cant;
   if (state != S.lastv) {

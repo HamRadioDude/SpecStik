@@ -21,7 +21,7 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 
 | Screen | What it does |
 |---|---|
-| **Check my radio** (TX Check) | Shows your transmitter's power in watts and its 2nd and 3rd harmonics in dBc, with PASS / CHECK / FAIL against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. |
+| **Check my radio** (TX Check) | Shows your transmitter's power in watts and its harmonics in dBc (2nd to 5th on the Ultra, 2nd and 3rd on the Basic), with PASS / CHECK / FAIL against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. |
 | **Is it real?** | Tap a signal and the tinySA runs three quick tests. The answer is REAL SIGNAL, OVERLOAD (made inside the tinySA by a strong signal), INSIDE THE tinySA, or IMAGE / SPUR. |
 | **Scan a band** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
 | **Test a receiver** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
