@@ -2,8 +2,9 @@
  * SpecStik: easy screens for the tinySA (Basic: STM32F072 320x240,
  * Ultra: STM32F303 480x320), for common ham radio jobs.
  *
- * Home, TX Check (watts + harmonics), Is It Real?, Band Scan, Signal
- * Generator, RFI Hunt and Health Check. "Expert" hands the screen back to
+ * Home, Check my radio (watts + harmonics), Is it real?, Scan a band,
+ * Test a receiver (signal generator), Find noise (RFI hunt) and Fix /
+ * calibrate, in three colour themes. "Expert" hands the screen back to
  * the normal tinySA menus; CONFIG-free return from the top menu (SPECSTIK).
  *
  * Text drawing reuses the DipStick Lite renderer (anti-aliased fonts drawn
@@ -22,7 +23,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.1.0-pre"
+#define SS_VERSION "0.2.0-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -43,17 +44,31 @@
 #define S_TOP    (S_BAR + S_PAD)
 
 // Colours (stock RGB565 macro: already in LCD byte order)
-#define C_BG     RGB565(0, 0, 0)
-#define C_TEXT   RGB565(255, 255, 255)
-#define C_MUTED  RGB565(160, 160, 160)
-#define C_LINE   RGB565(60, 60, 60)
-#define C_ACCENT RGB565(255, 200, 0)
-#define C_GOOD   RGB565(40, 220, 90)
-#define C_WARN   RGB565(255, 140, 0)
-#define C_BAD    RGB565(255, 50, 50)
-#define C_KEY    RGB565(45, 45, 55)
-#define C_TRACE  RGB565(0, 200, 255)
-#define C_FOCUS  RGB565(0, 160, 255)
+// Themes: DipStick's DAY and DT colours, and a blue one
+enum { K_BG, K_TEXT, K_MUTED, K_LINE, K_ACCENT, K_GOOD, K_WARN, K_BAD, K_KEY, K_TRACE, K_FOCUS, K_N };
+static const pixel_t ss_themes[3][K_N] = {
+  { RGB565(255,255,255), RGB565(26,26,26),    RGB565(94,94,94),    RGB565(214,210,198), RGB565(20,70,184),  RGB565(11,122,59),
+    RGB565(184,80,0),    RGB565(200,40,40),   RGB565(236,232,220), RGB565(130,165,235), RGB565(255,140,0) },
+  { RGB565(0,0,0),       RGB565(255,255,255), RGB565(160,160,160), RGB565(60,60,60),    RGB565(255,208,0),  RGB565(46,224,127),
+    RGB565(255,158,27),  RGB565(255,50,50),   RGB565(38,38,44),    RGB565(0,200,255),   RGB565(0,160,255) },
+  { RGB565(9,20,36),     RGB565(240,246,255), RGB565(140,160,190), RGB565(40,64,100),   RGB565(60,190,255), RGB565(120,240,190),
+    RGB565(255,180,80),  RGB565(255,110,110), RGB565(26,46,76),    RGB565(0,140,210),   RGB565(255,255,255) },
+};
+static const char *const ss_theme_names[3] = {"Theme: Day", "Theme: Dark", "Theme: Blue"};
+static const pixel_t *TH = ss_themes[0];
+#define C_BG     TH[K_BG]
+#define C_TEXT   TH[K_TEXT]
+#define C_MUTED  TH[K_MUTED]
+#define C_LINE   TH[K_LINE]
+#define C_ACCENT TH[K_ACCENT]
+#define C_GOOD   TH[K_GOOD]
+#define C_WARN   TH[K_WARN]
+#define C_BAD    TH[K_BAD]
+#define C_KEY    TH[K_KEY]
+#define C_TRACE  TH[K_TRACE]
+#define C_FOCUS  TH[K_FOCUS]
+#define C_WHITE  RGB565(255,255,255)
+#define C_BLACK  RGB565(0,0,0)
 
 // Text sizes
 enum { T_SMALL = 1, T_BIG = 2, T_HUGE = 3 };
@@ -64,7 +79,7 @@ enum { T_SMALL = 1, T_BIG = 2, T_HUGE = 3 };
 enum {
   SC_HOME, SC_TX_POWER, SC_TX_ATTEN, SC_TX_BAND, SC_TX_READY, SC_TX_LIVE,
   SC_BANDS, SC_SCAN, SC_REAL, SC_GEN, SC_HUNT_RANGE, SC_HUNT,
-  SC_HEALTH, SC_HC_CAL, SC_HC_TEST, SC_HC_RESET, SC_ULTRA, SC_ABOUT
+  SC_HEALTH, SC_HC_CAL, SC_HC_TEST, SC_HC_RESET, SC_ULTRA, SC_ABOUT, SC_TX_REPEAT
 };
 // What a band list was opened for
 enum { BF_TX, BF_SCAN, BF_REAL, BF_GEN };
@@ -77,11 +92,11 @@ static struct {
   uint8_t active, dirty, live, newdata, ret_pending;
   uint8_t scr, back, after_ultra, bfor;     // screen, screen Back goes to, screen after Ultra info, band list purpose
   uint8_t pass, bi, bn, focus;              // immediate mode: pass, button index, button count, jog focus
-  int16_t hx, hy;                           // tap position (-1: jog press on the focused button)
+  int16_t hx, hy;                           // tap position (-1: jog press on the focused button, -2: Back)
   uint8_t band, power, atten, phase, iatt;  // TX Check
   uint8_t gmod, glevel, gstep, gon;         // Generator
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
-  uint8_t reset_arm, small;
+  uint8_t reset_arm, small, tile, lastv;
   int16_t mark;                             // marker point index, -1 none
   float fund, h[2], lv[3], peak, maxhold, last;
   freq_t ffund, fmark, gf;
@@ -127,6 +142,7 @@ static const struct { const char *name; uint8_t atten; } ss_powers[] = {
 // Saved in the config's unused word (no layout change): band+1, atten, power+1, flags
 #define SS_CFG ((uint8_t *)&config.dummy)
 #define SSF_SOUND 0x01
+#define SS_THEME ((SS_CFG[3] >> 1) & 3)
 
 //------------------------------------------------------------------------------
 // Text (Ultra: DipStick anti-aliased fonts; Basic: stock tinySA fonts)
@@ -281,21 +297,57 @@ static const char *ss_watts_unit(float dbm) { return ss_watts(dbm) >= 1.0f ? "W"
 //------------------------------------------------------------------------------
 static void ss_go(uint8_t scr) { S.scr = scr; S.focus = 0; S.dirty = true; S.live = false; S.mark = -1; }
 
+// Filled box with rounded corners
+static void ss_rfill(int x, int y, int w, int h, pixel_t c) {
+  static const uint8_t rc[4] = {4, 2, 1, 1};
+  for (int i = 0; i < 4; i++) {
+    ss_fill(x + rc[i], y + i, w - 2 * rc[i], 1, c);
+    ss_fill(x + rc[i], y + h - 1 - i, w - 2 * rc[i], 1, c);
+  }
+  ss_fill(x, y + 4, w, h - 8, c);
+}
+#ifdef TINYSA4
+// Home tile icons, 16x16, drawn at s px per dot
+static const uint16_t ss_icons[6][16] = {
+  {0x0800,0x0800,0x0800,0x0800,0x3ff0,0x2010,0x2fd0,0x2850,0x2fd0,0x2010,0x2d90,0x2010,0x2d90,0x2010,0x3ff0,0x0000},
+  {0x07e0,0x0c30,0x1818,0x0018,0x0030,0x0060,0x00c0,0x0180,0x0180,0x0180,0x0000,0x0180,0x0180,0x0000,0x0000,0x0000},
+  {0x0000,0x0020,0x0020,0x0020,0x0820,0x0820,0x0828,0x0a28,0x2a28,0x2aaa,0x2aaa,0x2aaa,0x2aaa,0xffff,0x0000,0x0000},
+  {0x0000,0x0000,0x300c,0x4812,0x4812,0x8421,0x8421,0x0420,0x0240,0x0240,0x0180,0x0000,0x0000,0x0000,0x0000,0x0000},
+  {0x0fc0,0x1020,0x2010,0x2490,0x2b50,0x2010,0x1020,0x0fc0,0x0060,0x0030,0x0018,0x000c,0x0006,0x0000,0x0000,0x0000},
+  {0x0070,0x0088,0x0090,0x0124,0x027c,0x0480,0x0900,0x1200,0x2400,0x4800,0x7000,0x0000,0x0000,0x0000,0x0000,0x0000},
+};
+static void ss_icon(int x, int y, int id, int s, pixel_t c) {
+  for (int r = 0; r < 16; r++)
+    for (int k = 0; k < 16; ) {
+      if (!(ss_icons[id][r] & (0x8000 >> k))) { k++; continue; }
+      int k0 = k;
+      while (k < 16 && (ss_icons[id][r] & (0x8000 >> k))) k++;
+      ss_fill(x + k0 * s, y + r * s, (k - k0) * s, s, c);
+    }
+}
+#endif
+
 // A button: drawn in the draw pass, returns true when tapped or jog-pressed
 static bool ss_btn(int x, int y, int w, int h, const char *label, pixel_t bg, pixel_t fg) {
   int i = S.bi++;
   if (S.pass == P_DRAW) {
     if (S.live) return false;
-    ss_fill(x, y, w, h, bg);
-    if (i == S.focus) {
-      ss_fill(x, y, w, 2, C_FOCUS); ss_fill(x, y + h - 2, w, 2, C_FOCUS);
-      ss_fill(x, y, 2, h, C_FOCUS); ss_fill(x + w - 2, y, 2, h, C_FOCUS);
-    }
+    if (i == S.focus) { ss_rfill(x, y, w, h, C_FOCUS); ss_rfill(x + 2, y + 2, w - 4, h - 4, bg); }
+    else ss_rfill(x, y, w, h, bg);
     char l2[24];                                         // "line 1\nline 2"
     const char *nl = strchr(label, '\n');
     int n1 = nl ? nl - label : (int)strlen(label), lines = nl ? 2 : 1;
     if (n1 > (int)sizeof l2 - 1) n1 = sizeof l2 - 1;
     memcpy(l2, label, n1); l2[n1] = 0;
+#ifdef TINYSA4
+    if (S.tile) {                                        // Home tile: icon, name, hint
+      int ih = 16 * 3, y0 = y + (h - ih - 2 * S_PAD - ss_font_h(T_BIG) - ss_font_h(T_SMALL)) / 2;
+      ss_icon(x + w / 2 - ih / 2, y0, S.tile - 1, 3, C_ACCENT);
+      ss_text(x + w / 2, y0 + ih + S_PAD, 1, T_BIG, fg, bg, l2);
+      ss_text(x + w / 2, y0 + ih + 2 * S_PAD + ss_font_h(T_BIG), 1, T_SMALL, C_MUTED, bg, nl + 1);
+      return false;
+    }
+#endif
     int size = S.small ? T_SMALL : T_BIG;
     if (size == T_BIG && (ss_width(T_BIG, l2) > w - 6 || (nl && ss_width(T_BIG, nl + 1) > w - 6) || lines * LINE_H(T_BIG) > h)) size = T_SMALL;
     int th = ss_font_h(size), lh = LINE_H(size);
@@ -305,7 +357,7 @@ static bool ss_btn(int x, int y, int w, int h, const char *label, pixel_t bg, pi
     return false;
   }
   if (S.pass != P_HIT) return false;
-  bool hit = (S.hx < 0) ? (i == S.focus) : (S.hx >= x && S.hx < x + w && S.hy >= y && S.hy < y + h);
+  bool hit = (S.hx == -1) ? (i == S.focus) : (S.hx >= x && S.hx < x + w && S.hy >= y && S.hy < y + h);
   if (hit) { S.pass = P_DONE; S.dirty = true; S.live = false; }
   return hit;
 }
@@ -319,14 +371,24 @@ static bool ss_key(int k, const char *label) {           // bottom soft key 0..3
   S.small = 0;
   return r;
 }
-static bool ss_back(void) { return ss_key(0, "Back"); }
+static bool ss_back_at(int k) {                         // also answers a long press on the jog switch
+  bool r = ss_key(k, "Back");
+  if (S.pass == P_HIT && S.hx == -2) { S.pass = P_DONE; S.dirty = true; S.live = false; return true; }
+  return r;
+}
+static bool ss_back(void) { return ss_back_at(0); }
 
 static void ss_title(const char *t, const char *right) {
   if (S.pass != P_DRAW || S.live) return;
-  ss_fill(0, 0, SW, S_BAR, C_ACCENT);
-  int y = (S_BAR - ss_font_h(T_SMALL)) / 2;
-  ss_text(S_PAD, y, 0, T_SMALL, C_BG, C_ACCENT, t);
-  if (right) ss_text(SW - S_PAD, y, 2, T_SMALL, C_BG, C_ACCENT, right);
+#ifdef TINYSA4
+  int size = T_BIG;
+#else
+  int size = T_SMALL;
+#endif
+  ss_fill(0, 0, SW, S_BAR - 2, C_BG);
+  ss_fill(0, S_BAR - 2, SW, 2, C_ACCENT);
+  ss_text(S_PAD, (S_BAR - 2 - ss_font_h(size)) / 2, 0, size, C_TEXT, C_BG, t);
+  if (right) ss_text(SW - S_PAD, (S_BAR - 2 - ss_font_h(T_SMALL)) / 2, 2, T_SMALL, C_MUTED, C_BG, right);
 }
 // A line of static text (draw pass only, not on live redraws)
 static void ss_line(int x, int y, int align, int size, pixel_t c, const char *s) {
@@ -492,16 +554,36 @@ static void ss_save(void) { config_save(); }
 //------------------------------------------------------------------------------
 // HOME
 //------------------------------------------------------------------------------
-static const char *const ss_home_items[6] = {"TX Check", "Is It\nReal?", "Band\nScan", "Signal\nGen", "RFI Hunt", "Health\nCheck"};
+#ifdef TINYSA4
+static const char *const ss_home_items[6] = {"Check my radio\nWatts + harmonics", "Is it real?\nSpot fake signals", "Scan a band\nSee what's on air",
+                                             "Test a receiver\nSignal generator", "Find noise\nHunt down RFI", "Fix / calibrate\nHealth check"};
+#else
+static const char *const ss_home_items[6] = {"Check my\nradio", "Is it\nreal?", "Scan a\nband", "Test a\nreceiver", "Find\nnoise", "Health\ncheck"};
+#endif
+#ifndef TINYSA4
 static const char *ss_home_label(int i) { return ss_home_items[i]; }
+#endif
 static void scr_home(void) {
   ss_title(SS_NAME, SS_VERSION);
+#ifdef TINYSA4
+  int i = -1, gw = (SW - S_PAD) / 3, gh = (S_KEYS_Y - S_TOP) / 2;
+  for (int k = 0; k < 6; k++) {
+    S.tile = k + 1;
+    if (ss_btn(S_PAD + (k % 3) * gw, S_TOP + (k / 3) * gh, gw - S_PAD, gh - S_PAD, ss_home_items[k], C_KEY, C_TEXT)) i = k;
+  }
+  S.tile = 0;
+#else
   int i = ss_grid(6, 3, S_TOP, S_KEYS_Y, ss_home_label, -1);
+#endif
   if (ss_key(0, "Expert")) { ss_expert(); return; }
   ss_key(1, NULL); ss_key(2, NULL);
   if (ss_key(3, "About")) ss_go(SC_ABOUT);
   switch (i) {
-  case 0: ss_go(SC_TX_POWER); break;
+#ifdef TINYSA4
+  case 0: ss_go(SS_CFG[0] && SS_CFG[1] && SS_CFG[2] ? SC_TX_REPEAT : SC_TX_POWER); break;
+#else
+  case 0: ss_go(SC_TX_POWER); break;                     // no flash left for the repeat screen
+#endif
   case 1: ss_open_band_list(BF_REAL, SC_HOME); break;
   case 2: ss_open_band_list(BF_SCAN, SC_HOME); break;
   case 3: ss_open_band_list(BF_GEN, SC_HOME); break;
@@ -527,7 +609,7 @@ static int ss_band_count(void) {
 }
 static void ss_band_chosen(int b);
 static void scr_bands(void) {
-  static const char *const t[] = {"TX Check: band", "Band Scan: band", "Is It Real?: band", "Signal Gen: band"};
+  static const char *const t[] = {"Check my radio: band", "Scan a band", "Is it real?: band", "Test a receiver: band"};
   ss_title(t[S.bfor], NULL);
   int n = ss_band_count();
   int i = ss_grid(n, SW > 400 ? 6 : 4, S_TOP, S_KEYS_Y, ss_band_label, (int)SS_CFG[0] - 1);
@@ -573,7 +655,7 @@ static void scr_ultra(void) {
 // TX CHECK: power class -> attenuators -> band -> ready -> live
 //------------------------------------------------------------------------------
 static void scr_tx_power(void) {
-  ss_title("TX Check 1/3: radio power", NULL);
+  ss_title("Check my radio 1/3: power", NULL);
   int y = ss_para(S_TOP, T_BIG, C_TEXT, "How much power does the radio put out?");
   y = ss_para(y, T_SMALL, C_MUTED, "Pick the next size up. Use FM or CW: a steady carrier.");
   int i = ss_grid(SS_POWERS, 4, y + S_PAD, S_KEYS_Y - S_PAD, ss_power_label, (int)SS_CFG[2] - 1);
@@ -588,7 +670,7 @@ static void scr_tx_power(void) {
 
 static void scr_tx_atten(void) {
   char b[40];
-  ss_title("TX Check 2/3: attenuators", NULL);
+  ss_title("Check my radio 2/3: pads", NULL);
   int y = S_TOP, lh = LINE_H(T_SMALL);
   int need = ss_powers[S.power].atten;
   plot_printf(b, sizeof b, "For %s use about %d dB in total:", ss_powers[S.power].name, need);
@@ -613,18 +695,33 @@ static void scr_tx_atten(void) {
 
 static void scr_tx_ready(void) {
   char b[40];
-  ss_title("TX Check 3/3: ready?", ss_bands[S.band].name);
+  ss_title("Check my radio 3/3: ready?", ss_bands[S.band].name);
   int y = S_TOP, lh = LINE_H(T_BIG); (void)lh;
+#ifdef TINYSA4
   plot_printf(b, sizeof b, "1. Radio, %d dB pads, tinySA.", S.atten);
-  y = ss_para(y, T_BIG, C_TEXT, b);
-#ifndef TINYSA4
-  if (ss_need_high(KHZ(ss_bands[S.band].hi))) { ss_line(S_PAD, y, 0, T_BIG, C_ACCENT, "   Use the HIGH jack!"); y += lh; }
-  else { ss_line(S_PAD, y, 0, T_BIG, C_TEXT, "   Use the LOW jack."); y += lh; }
+#else
+  // Arrow at the left edge, pointing at the jack: HIGH is the upper one, LOW the lower
+  bool high = ss_need_high(KHZ(ss_bands[S.band].hi));
+  if (S.pass == P_DRAW && !S.live) {
+    int ay = high ? S_TOP + 10 : S_KEYS_Y + S_KEYS / 2;
+    for (int i = 0; i < 16; i++) ss_fill(i, ay - i / 2, 1, i + 1, C_ACCENT);
+    ss_fill(16, ay - 3, 14, 7, C_ACCENT);
+    ss_text(34, ay - ss_font_h(T_BIG) / 2, 0, T_BIG, C_ACCENT, C_BG, high ? "HIGH" : "LOW");
+  }
+  if (high) y += 24;
+  plot_printf(b, sizeof b, "1. Radio, %d dB, %s jack.", S.atten, high ? "HIGH" : "LOW");
 #endif
+  y = ss_para(y, T_BIG, C_TEXT, b);
   y = ss_para(y, T_BIG, C_TEXT, "2. Tap Start.\n3. Key the radio (FM or CW).");
   ss_para(y, T_SMALL, C_MUTED, "A red screen means: stop and add attenuation.");
+#ifdef TINYSA4
   if (ss_back()) { ss_open_band_list(BF_TX, SC_TX_ATTEN); return; }
-  ss_key(1, NULL); ss_key(2, NULL);
+  ss_key(1, NULL);
+#else
+  ss_key(0, NULL);                                       // the LOW arrow sits here
+  if (ss_back_at(1)) { ss_open_band_list(BF_TX, SC_TX_ATTEN); return; }
+#endif
+  ss_key(2, NULL);
   if (ss_key(3, "Start")) {
     ss_sa(KHZ(ss_bands[S.band].lo) - KHZ(ss_bands[S.band].hi - ss_bands[S.band].lo) / 10,
           KHZ(ss_bands[S.band].hi) + KHZ(ss_bands[S.band].hi - ss_bands[S.band].lo) / 10, false);
@@ -635,6 +732,22 @@ static void scr_tx_ready(void) {
     ss_go(SC_TX_LIVE);
   }
 }
+
+#ifdef TINYSA4
+// Asked from Home when a setup is remembered: same again, or the three questions
+static void scr_tx_repeat(void) {
+  char b[48];
+  ss_title("Check my radio", NULL);
+  S.band = SS_CFG[0] - 1; S.atten = SS_CFG[1]; S.power = SS_CFG[2] - 1;
+  int y = ss_para(S_TOP, T_BIG, C_TEXT, "Same setup as last time?");
+  plot_printf(b, sizeof b, "%s radio, %d dB of pads, %s", ss_powers[S.power].name, S.atten, ss_bands[S.band].name);
+  ss_para(y + S_PAD, T_BIG, C_ACCENT, b);
+  if (ss_back()) { ss_go(SC_HOME); return; }
+  ss_key(1, NULL);
+  if (ss_key(2, "Change")) { ss_go(SC_TX_POWER); return; }
+  if (ss_key(3, "Same")) ss_go(ss_need_ultra(KHZ(ss_bands[S.band].hi)) ? SC_TX_POWER : SC_TX_READY);
+}
+#endif
 
 // US FCC 97.307 limits for the harmonic of a transmitter on f: how many dB better than
 // the limit (negative: worse), or 999 when there is no fixed limit (above 225 MHz)
@@ -693,7 +806,7 @@ static void ss_tx_data(void) {                           // a sweep has finished
 
 static void scr_tx_live(void) {
   char b[40];
-  ss_title("TX Check", ss_bands[S.band].name);
+  ss_title("Check my radio", ss_bands[S.band].name);
   if (ss_back()) { set_external_gain(0); ss_go(SC_TX_READY); return; }
   ss_key(1, NULL); ss_key(2, NULL);
   if (ss_key(3, "Home")) { set_external_gain(0); ss_go(SC_HOME); return; }
@@ -702,23 +815,30 @@ static void scr_tx_live(void) {
   float in = S.fund - S.atten;
   if (S.fund > -150.0f && in > 0.0f) {                   // danger: over the input limit
     ss_fill(0, S_BAR, SW, S_KEYS_Y - S_BAR, C_BAD);
-    ss_text(SW / 2, y + hh / 2, 1, T_BIG, C_TEXT, C_BAD, "STOP TRANSMITTING");
-    ss_text(SW / 2, y + hh / 2 + LINE_H(T_BIG), 1, T_BIG, C_TEXT, C_BAD, "Add more attenuation!");
+    ss_text(SW / 2, y + hh / 2, 1, T_BIG, C_WHITE, C_BAD, "STOP TRANSMITTING");
+    ss_text(SW / 2, y + hh / 2 + LINE_H(T_BIG), 1, T_BIG, C_WHITE, C_BAD, "Add more attenuation!");
     S.live = false;                                      // next frame clears the red
     return;
   }
-  if (!S.live) ss_fill(0, S_BAR, SW, S_KEYS_Y - S_BAR, C_BG);
-  if (S.fund < -150.0f || in < -60.0f) {
+  bool keyed = !(S.fund < -150.0f || in < -60.0f);
+  if (!S.live || (S.lastv == 0xFE) == keyed) {             // first frame, or keyed <-> not keyed
+    ss_fill(0, S_BAR, SW, S_KEYS_Y - S_BAR, C_BG);
+    S.lastv = keyed ? 0xFF : 0xFE;
+  }
+  if (!keyed) {
     ss_textf(SW / 2, y + hh / 3, 1, T_BIG, C_ACCENT, C_BG, cw, "Key the radio now...");
     ss_textf(SW / 2, y + hh / 3 + LINE_H(T_BIG), 1, T_SMALL, C_MUTED, C_BG, cw, "No signal seen on this band yet.");
     S.live = true;
     return;
   }
+  // Verdict banner goes here, once the harmonics are known (below)
+  int by = y, bh = LINE_H(T_BIG) + S_PAD;
+  y += bh + S_PAD;
   // Watts
   ss_fmt_watts(b, sizeof b, S.fund);
-  int w = ss_text(SW / 2 - S_PAD, y, 2, T_HUGE, C_GOOD, C_BG, b);
+  int w = ss_text(SW / 2 - S_PAD, y, 2, T_HUGE, C_TEXT, C_BG, b);
   ss_fill(S_PAD, y, SW / 2 - 2 * S_PAD - w, hh, C_BG);
-  ss_textf(SW / 2 + S_PAD, y + hh - ss_font_h(T_BIG), 0, T_BIG, C_GOOD, C_BG, SW / 4, ss_watts_unit(S.fund));
+  ss_textf(SW / 2 + S_PAD, y + hh - ss_font_h(T_BIG), 0, T_BIG, C_TEXT, C_BG, SW / 4, ss_watts_unit(S.fund));
   plot_printf(b, sizeof b, "%.1f dBm", S.fund);
   ss_textf(SW - S_PAD, y, 2, T_SMALL, C_TEXT, C_BG, SW / 5, b);
   ss_fmt_mhz(b, sizeof b, S.ffund);
@@ -729,24 +849,35 @@ static void scr_tx_live(void) {
   else ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, "Input level OK. Keep the radio keyed.");
   y += LINE_H(T_SMALL);
   // Harmonics
-  int worst = HV_NONE;
+  int worst = HV_NONE, pend = 0, cant = 0;
   for (int k = 0; k < 2; k++) {
     freq_t f = (freq_t)(k + 2) * S.ffund;
     const char *v; pixel_t c = C_TEXT;
-    if (S.h[k] < -250.0f) { plot_printf(b, sizeof b, "%s harmonic: can't measure here", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; }
-    else if (S.h[k] < -150.0f) { plot_printf(b, sizeof b, "%s harmonic: measuring...", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; }
+    if (S.h[k] < -250.0f) { plot_printf(b, sizeof b, "%s harmonic: can't measure here", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; cant = 1; }
+    else if (S.h[k] < -150.0f) { plot_printf(b, sizeof b, "%s harmonic: measuring...", k ? "3rd" : "2nd"); v = ""; c = C_MUTED; pend = 1; }
     else {
       static const char *const vn[] = {"", "PASS", "CHECK", "FAIL"};
-      static const pixel_t vc[] = {C_TEXT, C_GOOD, C_WARN, C_BAD};
+      static const uint8_t vc[] = {K_TEXT, K_GOOD, K_WARN, K_BAD};
       int hv = ss_harm_verdict(S.ffund, S.fund, S.h[k]);
       if (hv > worst) worst = hv;
       plot_printf(b, sizeof b, "%s harmonic: %d dBc", k ? "3rd" : "2nd", -(int)(S.fund - S.h[k] + 0.5f));
-      v = vn[hv]; c = vc[hv];
+      v = vn[hv]; c = TH[vc[hv]];
     }
     (void)f;
     ss_textf(S_PAD, y, 0, T_BIG, c, C_BG, SW * 3 / 4, b);
     ss_textf(SW - S_PAD, y, 2, T_BIG, c, C_BG, SW / 4 - S_PAD, v);
     y += LINE_H(T_BIG);
+  }
+  // One plain answer first; redrawn only when it changes
+  int state = pend ? 9 : worst * 2 + cant;
+  if (state != S.lastv) {
+    static const char *const bt[] = {"POWER MEASURED", "YOUR RADIO LOOKS CLEAN", "CLOSE TO THE LIMIT", "HARMONICS TOO STRONG"};
+    static const uint8_t bc[] = {K_KEY, K_GOOD, K_WARN, K_BAD};
+    const char *t = pend ? "Measuring harmonics..." : (worst == HV_PASS && cant) ? "CLEAN, AS FAR AS I CAN SEE" : bt[worst];
+    pixel_t bg = TH[bc[pend ? 0 : worst]], fg = (pend || worst == HV_NONE) ? C_TEXT : worst == HV_FAIL ? C_WHITE : C_BG;
+    ss_rfill(S_PAD, by, cw, bh, bg);
+    ss_text(SW / 2, by + (bh - ss_font_h(T_BIG)) / 2, 1, T_BIG, fg, bg, t);
+    S.lastv = state;
   }
   ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, S.ffund >= 225000000 ? "No fixed US limit above 225 MHz." :
            worst >= HV_CHECK ? "Add 10 dB of pads and measure again to be sure." : "US FCC 97.307 limits. Check local rules.");
@@ -771,7 +902,7 @@ static void ss_real_step(void);
 static void scr_scan(void) {
   char b[40];
   bool real = S.bfor == BF_REAL;
-  ss_title(real ? "Is It Real? - tap the signal" : "Band Scan", ss_bands[S.band].name);
+  ss_title(real ? "Is it real? Tap the signal" : "Scan a band", ss_bands[S.band].name);
   ss_plot_area();
   // tap on the plot: marker
   if (S.pass == P_HIT && S.hx >= ss_px && S.hx < ss_px + ss_pw && S.hy >= ss_py && S.hy < ss_py + ss_ph) {
@@ -826,7 +957,7 @@ static void ss_real_data(void) {
 }
 static void scr_real(void) {
   char b[48];
-  ss_title("Is It Real?", ss_bands[S.band].name);
+  ss_title("Is it real?", ss_bands[S.band].name);
   if (ss_back()) { ss_scan_start(); return; }
   ss_key(1, NULL);
   if (ss_key(2, S.verdict ? "Again" : NULL)) { S.step = 0; S.verdict = RV_NONE; ss_real_step(); return; }
@@ -891,7 +1022,7 @@ static void ss_gen_start(void) {
 }
 static void scr_gen(void) {
   char b[40];
-  ss_title("Signal Gen", ss_bands[S.band].name);
+  ss_title("Test a receiver", ss_bands[S.band].name);
   int y = S_TOP, bw = SW / 7, bh = ss_font_h(T_BIG) + 3 * S_PAD;
 #ifdef TINYSA4
   ss_line(S_PAD, y, 0, T_SMALL, C_MUTED, "Signal comes out of the output jack (not RF).");
@@ -928,7 +1059,7 @@ static void scr_gen(void) {
 // RFI HUNT: big meter, max hold, hotter/colder, optional tone (Ultra)
 //------------------------------------------------------------------------------
 static void scr_hunt_range(void) {
-  ss_title("RFI Hunt: range", NULL);
+  ss_title("Find noise: range", NULL);
   int y = ss_para(S_TOP, T_SMALL, C_MUTED, "Put the antenna on, then walk around: the meter goes up near the source.");
   int i = ss_grid(SS_RANGES, 3, y, S_KEYS_Y, ss_range_label, -1);
   if (ss_back()) { ss_go(SC_HOME); return; }
@@ -943,7 +1074,7 @@ static void scr_hunt_range(void) {
 }
 static void scr_hunt(void) {
   char b[40];
-  ss_title("RFI Hunt", ss_ranges[S.hrange].name);
+  ss_title("Find noise", ss_ranges[S.hrange].name);
   if (ss_back()) {
 #ifdef TINYSA4
     pwm_stop();
@@ -1018,7 +1149,7 @@ static void ss_handoff(uint8_t mode) {                   // run a stock routine,
   sweep_mode = mode;
 }
 static void scr_health(void) {
-  ss_title("Health Check", NULL);
+  ss_title("Fix / calibrate", NULL);
   int i = ss_grid(4, 2, S_TOP, S_KEYS_Y, ss_hc_label, -1);
   if (ss_back()) { ss_go(SC_HOME); return; }
   switch (i) {
@@ -1058,13 +1189,13 @@ static void scr_hc_reset(void) {
 // A QR code on a light square (scanners need the light margin), sc px per module
 static void ss_qr(int x, int y, const dt_qr_t *q, int sc) {
   int n = q->n;
-  ss_fill(x, y, (n + 4) * sc, (n + 4) * sc, C_TEXT);
+  ss_fill(x, y, (n + 4) * sc, (n + 4) * sc, C_WHITE);
   for (int r = 0; r < n; r++)
     for (int c = 0; c < n; ) {
       if (!(q->bits[r * q->stride + c / 8] & (0x80 >> (c & 7)))) { c++; continue; }
       int c0 = c;                                        // a run of dark modules: one fill
       while (c < n && (q->bits[r * q->stride + c / 8] & (0x80 >> (c & 7)))) c++;
-      ss_fill(x + (c0 + 2) * sc, y + (r + 2) * sc, (c - c0) * sc, sc, C_BG);
+      ss_fill(x + (c0 + 2) * sc, y + (r + 2) * sc, (c - c0) * sc, sc, C_BLACK);
     }
 }
 static void scr_about(void) {
@@ -1087,7 +1218,13 @@ static void scr_about(void) {
     ss_text(SW / 4 + gap, y, 1, T_SMALL, C_TEXT, C_BG, "Subscribe: Dude Tested");
   }
   if (ss_back()) ss_go(SC_HOME);
-  ss_key(1, NULL); ss_key(2, NULL);
+  if (ss_key(1, ss_theme_names[SS_THEME])) {             // next colour theme, remembered
+    int t = (SS_THEME + 1) % 3;
+    SS_CFG[3] = (SS_CFG[3] & ~6) | (t << 1);
+    TH = ss_themes[t];
+    config_save();
+  }
+  ss_key(2, NULL);
   if (ss_key(3, "Expert")) ss_expert();
 }
 
@@ -1116,6 +1253,9 @@ static void ss_screen(void) {
   case SC_ULTRA:      scr_ultra(); break;
 #endif
   case SC_ABOUT:      scr_about(); break;
+#ifdef TINYSA4
+  case SC_TX_REPEAT:  scr_tx_repeat(); break;
+#endif
   }
 }
 
@@ -1145,7 +1285,7 @@ static void ss_input(void) {
     int status = btn_check();
     if (status & EVT_BUTTON_SINGLE_CLICK) {
       if (btn_wait_release() == EVT_BUTTON_DOWN_LONG) {    // long press: Back (Home has none)
-        if (S.scr != SC_HOME) ss_hit(SW / 8, S_KEYS_Y + S_KEYS / 2);
+        ss_hit(-2, -2);
       }
       else ss_hit(-1, -1);
     }
@@ -1220,6 +1360,8 @@ void ss_start(void) {
   if (SS_CFG[1] > 99) SS_CFG[1] = 0;
   if (SS_CFG[0] > SS_BANDS) SS_CFG[0] = 0;
   if (SS_CFG[2] > SS_POWERS) SS_CFG[2] = 0;
+  if (SS_THEME > 2) SS_CFG[3] &= ~6;
+  TH = ss_themes[SS_THEME];
   S.band = SS_CFG[0] ? SS_CFG[0] - 1 : 0;
   ss_enter();
 }

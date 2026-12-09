@@ -100,6 +100,7 @@
 #undef __LISTEN__
 #undef __DRAW_LINE__
 #undef __REMOTE_DESKTOP__
+#undef __SINGLE_LETTER__
 #define __HAS_DFU__
 #define __MCU_CLOCK_SHIFT__
 #define __HAM_BAND__

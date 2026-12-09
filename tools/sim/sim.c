@@ -143,11 +143,22 @@ int main(int argc, char **argv) {
   const char *dir = argc > 1 ? argv[1] : ".";
   ss_start();
   show(dir, "01-home");
+  TH = ss_themes[1]; show(dir, "01b-home-dark");
+  TH = ss_themes[2]; show(dir, "01c-home-blue");
+  TH = ss_themes[0];
+#ifdef TINYSA4
+  SS_CFG[0] = 12; SS_CFG[1] = 50; SS_CFG[2] = 1;
+  ss_go(SC_TX_REPEAT); show(dir, "02a-tx-repeat");
+#endif
   S.focus = 0;
   ss_go(SC_TX_POWER); show(dir, "02-tx-power");
   S.power = 1; S.atten = 50; ss_go(SC_TX_ATTEN); show(dir, "03-tx-atten");
   S.bfor = BF_TX; ss_go(SC_BANDS); show(dir, "04-bands");
   S.band = 11; ss_go(SC_TX_READY); show(dir, "05-tx-ready");
+#ifndef TINYSA4
+  S.band = 13; ss_go(SC_TX_READY); show(dir, "05b-tx-ready-high");
+  S.band = 11;
+#endif
   // TX Check live: 5 W on 146.52 MHz through 50 dB
   ss_go(SC_TX_LIVE);
   S.fund = 36.9f; S.ffund = 146520000; S.h[0] = -27.0f; S.h[1] = -31.0f; S.atten = 50;
@@ -160,7 +171,7 @@ int main(int argc, char **argv) {
   float m[] = {146.52f, 145.15f, 147.06f}, d[] = {-38.0f, -71.0f, -64.0f};
   set_sweep_frequency(ST_START, 143800000); set_sweep_frequency(ST_STOP, 148200000);
   spectrum(m, d, 3);
-  S.bfor = BF_SCAN; S.peak = -38.0f; ss_go(SC_SCAN); S.mark = 296; show(dir, "08-band-scan");
+  S.bfor = BF_SCAN; S.peak = -38.0f; ss_go(SC_SCAN); S.mark = ss_peak(false); show(dir, "08-band-scan");
   // Is It Real?
   S.fmark = 145150000; S.verdict = RV_OVERLOAD; S.step = 3; ss_go(SC_REAL); show(dir, "09-is-it-real");
   S.verdict = RV_REAL; S.fmark = 146520000; show(dir, "10-real-signal");

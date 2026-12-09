@@ -21,26 +21,32 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 
 | Screen | What it does |
 |---|---|
-| **TX Check** | Shows your transmitter's power in watts and its 2nd and 3rd harmonics in dBc, with PASS / CHECK / FAIL against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. |
-| **Is It Real?** | Tap a signal and the tinySA runs three quick tests. The answer is REAL SIGNAL, OVERLOAD (made inside the tinySA by a strong signal), INSIDE THE tinySA, or IMAGE / SPUR. |
-| **Band Scan** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
-| **Signal Gen** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
-| **RFI Hunt** | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. |
-| **Health Check** | Guided Level Cal, Self Test, Touch Cal, and "Fix my tinySA" (factory reset, for when the trace is a flat line). |
+| **Check my radio** (TX Check) | Shows your transmitter's power in watts and its 2nd and 3rd harmonics in dBc, with PASS / CHECK / FAIL against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. |
+| **Is it real?** | Tap a signal and the tinySA runs three quick tests. The answer is REAL SIGNAL, OVERLOAD (made inside the tinySA by a strong signal), INSIDE THE tinySA, or IMAGE / SPUR. |
+| **Scan a band** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
+| **Test a receiver** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
+| **Find noise** (RFI hunt) | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. |
+| **Fix / calibrate** (Health check) | Guided Level Cal, Self Test, Touch Cal, and "Fix my tinySA" (factory reset, for when the trace is a flat line). |
 | **Expert** | The normal tinySA screens and menus. To come back, choose **SPECSTIK** at the top of the main menu. |
-| **About** | Credits, plus QR codes for Buy Me a Coffee and the Dude Tested YouTube channel. |
+| **About** | Credits, QR codes for Buy Me a Coffee and the Dude Tested YouTube channel, and the colour theme. |
+
+There are three colour themes, switched with the Theme button on the About screen: **Day** (white with blue, the default), **Dark** (black with yellow) and **Blue**. Day and Dark use DipStick's colours.
+
+| Day | Dark | Blue |
+|---|---|---|
+| ![](docs/screenshots/ultra/01-home.png) | ![](docs/screenshots/ultra/01b-home-dark.png) | ![](docs/screenshots/ultra/01c-home-blue.png) |
 
 Every screen works by touch. You can also use the jog switch: up and down move between buttons, a press selects, and a long press goes Back.
 
-### TX Check
+### Check my radio (TX Check)
 
 | 1. Radio power | 2. Attenuators | 3. Live |
 |---|---|---|
 | ![](docs/screenshots/ultra/02-tx-power.png) | ![](docs/screenshots/ultra/03-tx-atten.png) | ![](docs/screenshots/ultra/06-tx-live.png) |
 
-**Never connect a radio directly to the tinySA.** Put a 30 dB attenuator on the tinySA and add power attenuators rated for the full transmit power in front of it. TX Check suggests a total (about 50 dB for 5 W, up to 65 dB for 100 W), which puts the tinySA input near -15 dBm, the level the [tinySA wiki](https://tinysa.org/wiki/pmwiki.php?n=Main.Transmitters) recommends for measuring harmonics. Use FM or CW so the carrier is steady.
+**Never connect a radio directly to the tinySA.** Put a 30 dB attenuator on the tinySA and add power attenuators rated for the full transmit power in front of it. Check my radio suggests a total (about 50 dB for 5 W, up to 65 dB for 100 W), which puts the tinySA input near -15 dBm, the level the [tinySA wiki](https://tinysa.org/wiki/pmwiki.php?n=Main.Transmitters) recommends for measuring harmonics. Use FM or CW so the carrier is steady.
 
-Each harmonic gets a verdict:
+The answer comes first, in one bar across the top: YOUR RADIO LOOKS CLEAN, CLOSE TO THE LIMIT or HARMONICS TOO STRONG. Under it are the watts and each harmonic with its own verdict:
 
 - **PASS** (green): it meets the limit.
 - **CHECK** (orange): it misses the limit by 3 dB or less. That's close enough that the setup could be to blame, so add 10 dB of attenuation and measure again.
@@ -49,6 +55,8 @@ Each harmonic gets a verdict:
 | PASS and CHECK | FAIL |
 |---|---|
 | ![](docs/screenshots/ultra/06-tx-live.png) | ![](docs/screenshots/ultra/06b-tx-fail.png) |
+
+On the Ultra, the next time you open it, it offers "Same setup as last time?" so a re-check takes two taps. On the Basic, an arrow at the edge of the screen points at the jack to use (LOW or HIGH).
 
 A red result isn't always the radio's fault. Too much signal can make harmonics inside the tinySA itself, and an attenuator that isn't the value printed on it throws the reading off. Check those before blaming the radio.
 
@@ -59,13 +67,13 @@ The limits are the US rules for transmitters installed after 2003:
 
 Above 225 MHz there's no fixed US limit, so SpecStik shows the dBc value only. Check your own country's rules.
 
-### Band Scan, Is It Real?, RFI Hunt, Signal Gen
+### Scan a band, Is it real?, Find noise, Test a receiver
 
-| Band Scan | Is It Real? | RFI Hunt | Signal Gen |
+| Scan a band | Is it real? | Find noise | Test a receiver |
 |---|---|---|---|
 | ![](docs/screenshots/ultra/08-band-scan.png) | ![](docs/screenshots/ultra/09-is-it-real.png) | ![](docs/screenshots/ultra/12-rfi-hunt.png) | ![](docs/screenshots/ultra/11-signal-gen.png) |
 
-How **Is It Real?** decides:
+How **Is it real?** decides:
 
 1. It measures the signal, then measures again with 10 dB of the tinySA's own attenuator switched in. The tinySA corrects its readings for its attenuator, so a real signal reads the same both times.
    - If the reading drops by more than 3 dB, the signal is an overload product, made inside the tinySA by a strong signal.
@@ -78,15 +86,15 @@ On the Basic it also warns about multiples of 48 MHz, which is the tinySA's own 
 
 The Basic gets the same screens with its own fonts.
 
-| Home | TX Check | Band Scan |
+| Home | Check my radio | Scan a band |
 |---|---|---|
 | ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/08-band-scan.png) |
 
-The Basic's flash memory was full. To make room for SpecStik, these rarely used Expert extras are left out of the Basic build: curve edit, linearity, quasi-peak, channel power, listen, the level line and remote desktop (live screen mirroring to a PC; screen captures still work). Everything else in the normal tinySA menus is unchanged. The Ultra keeps all of its features.
+The Basic's flash memory was full. To make room for SpecStik, these rarely used Expert extras are left out of the Basic build: curve edit, linearity, quasi-peak, channel power, listen, the level line, remote desktop (live screen mirroring to a PC; screen captures still work) and the one-letter fast USB commands (the normal USB commands are unchanged). Everything else in the normal tinySA menus is unchanged. The Ultra keeps all of its features.
 
-The Basic also uses the stock tinySA fonts rather than the DipStick fonts, which wouldn't fit in its flash.
+The Basic also uses the stock tinySA fonts rather than the DipStick fonts, and has no Home icons or "same as last time" screen: they wouldn't fit in its flash.
 
-On the Basic, bands above 350 MHz use the **HIGH** jack (TX Check tells you which jack to use). Harmonics are measured on the LOW input only, so they're shown up to 350 MHz.
+On the Basic, bands above 350 MHz use the **HIGH** jack (an arrow on the screen points at the jack). Harmonics are measured on the LOW input only, so they're shown up to 350 MHz.
 
 All screenshots are in [docs/screenshots](docs/screenshots).
 
