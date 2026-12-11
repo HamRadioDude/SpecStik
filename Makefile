@@ -14,10 +14,10 @@ endif
 # Compiler options here.
 ifeq ($(USE_OPT),)
  ifeq ($(TARGET),F303)
-USE_OPT = -Os -fno-inline-small-functions -ggdb -fomit-frame-pointer -falign-functions=16 --specs=nano.specs -fstack-usage -std=c11
+USE_OPT = -Og -fno-inline-small-functions -ggdb -fomit-frame-pointer -falign-functions=16 --specs=nano.specs -fstack-usage -std=c11
 #USE_OPT+=-fstack-protector-strong
  else
-USE_OPT = -Os -fno-inline-small-functions -ggdb -fomit-frame-pointer -falign-functions=16 --specs=nano.specs -fstack-usage -fsingle-precision-constant 
+USE_OPT = -Og -fno-inline-small-functions -ggdb -fomit-frame-pointer -falign-functions=16 --specs=nano.specs -fstack-usage -fsingle-precision-constant 
  endif
 endif
 
@@ -310,14 +310,6 @@ ULIBS = -lm
 
 RULESPATH = $(CHIBIOS)/os/common/startup/ARMCMx/compilers/GCC
 include $(RULESPATH)/rules.mk
-
-# SpecStik: most code is built for size (-Os) to make room for the easy screens.
-# The radio, sweep and LCD drivers keep the stock -Og so their timing is unchanged.
-SS_OG_SRC = si4432.c si4468.c si5351.c tlv320aic3204.c
-ifeq ($(TARGET),F303)
-SS_OG_SRC += main.c ili9341.c
-endif
-$(addprefix $(OBJDIR)/,$(SS_OG_SRC:.c=.o)): OPT := $(subst -Os,-Og,$(OPT))
 #include $(CHIBIOS)/memory.mk
 
 $(OBJS): $(VERSION_FILE)

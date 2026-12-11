@@ -19,11 +19,17 @@
  * GPL v3 or later, like the rest of the firmware.
  */
 
+// Built for size the way upstream builds its own UI code (see the pragmas in ui.c,
+// plot.c and main.c). The build flags themselves are upstream's, unchanged: building
+// the RTOS and drivers with -Os stops the Basic from starting (issue #1).
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+
 #ifndef SS_NAME
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.2.1-pre"
+#define SS_VERSION "0.3.0-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -1352,13 +1358,21 @@ bool ss_ui_process(void) {
   return true;
 }
 
-// From draw_all(): true when SpecStik owns the screen. flush = a sweep just completed.
+// From draw_all(): true when SpecStik owns the screen. Nothing is drawn here: draw_all()
+// is also called from deep inside the sweep, where there is very little stack left
+// (issue #1). The drawing happens in ss_poll(), at the top of the sweep thread.
 bool ss_draw(bool flush) {
-  if (!S.active) return false;
+  (void)flush;
+  return S.active;
+}
+
+// From the sweep thread's main loop, once per pass. completed = a sweep just finished.
+void ss_poll(bool completed) {
+  if (!S.active) return;
 #ifdef __UI_OFF__
-  if (ui_off) return true;
+  if (ui_off) return;
 #endif
-  if (flush) {
+  if (completed) {
     switch (S.scr) {                                     // only screens that show sweep data
     case SC_TX_LIVE: ss_tx_data(); S.newdata = true; break;
     case SC_REAL:    ss_real_data(); S.newdata = true; break;
@@ -1366,7 +1380,6 @@ bool ss_draw(bool flush) {
     }
   }
   if (S.dirty || S.newdata) ss_render();
-  return true;
 }
 
 void ss_enter(void) {
@@ -1385,3 +1398,5 @@ void ss_start(void) {
   S.band = SS_CFG[0] ? SS_CFG[0] - 1 : 0;
   ss_enter();
 }
+
+#pragma GCC pop_options

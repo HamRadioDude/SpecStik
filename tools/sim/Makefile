@@ -18,6 +18,7 @@ $(OUT)/sim-basic: sim.c nanovna.h $(ROOT)/ss_ui.c $(ROOT)/dt_qr.c $(OUT)/Font7x1
 	$(CC) $(CFLAGS) -o $@ sim.c $(ROOT)/dt_qr.c $(OUT)/Font7x13b.c $(OUT)/Font10x14.c -lm
 
 $(OUT)/sim-ultra: sim.c nanovna.h $(ROOT)/ss_ui.c $(ROOT)/dt_fonts.c $(ROOT)/dt_qr.c
+	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -DTINYSA4 -o $@ sim.c $(ROOT)/dt_fonts.c $(ROOT)/dt_qr.c -lm
 
 basic ultra: %: $(OUT)/sim-%

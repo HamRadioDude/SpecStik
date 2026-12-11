@@ -8,20 +8,18 @@ It works on both models:
 
 | Model | Chip | Screen | File |
 |---|---|---|---|
-| tinySA (Basic) | STM32F072 | 2.8" 320x240 | `SpecStik-Basic-<version>.bin` |
+| tinySA (Basic) | STM32F072 | 2.8" 320x240 | none yet (see below) |
 | tinySA Ultra / Ultra+ | STM32F303 | 4" 480x320 | `SpecStik-Ultra-<version>.bin` |
 
 SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinySA) by Erik Kaashoek. Its screen and font code comes from [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick), the easy firmware for the NanoVNA.
 
-> ## ⚠️ tinySA Basic: do not flash
+> ## ⚠️ tinySA Basic: no working build yet
 >
-> Every Basic build so far (0.1.0-pre, 0.2.0-pre, 0.2.1-pre) gives a **white screen** on a real tinySA Basic. See [issue #1](https://github.com/HamRadioDude/SpecStik/issues/1). The Basic files have been removed from the releases until a fixed build has been tested on hardware.
+> The Basic builds published so far (0.1.0-pre, 0.2.0-pre, 0.2.1-pre) gave a **white screen** on a real tinySA Basic and have been withdrawn. See [issue #1](https://github.com/HamRadioDude/SpecStik/issues/1). A reworked Basic build is being prepared and will be tested on hardware before it is released.
 >
 > If you flashed one: hold the jog switch while switching the tinySA on to enter DFU mode, then flash a stock tinySA `.bin`. The unit is not harmed.
->
-> The Ultra build has not been tested on hardware yet. It uses the same compiler settings that broke the Basic, so treat it with care and please report what you see.
 
-> **Pre-release.** The screens have been checked in a PC simulator but not yet on every hardware version. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
+> **Pre-release.** The Ultra build has been checked in a PC simulator but has not run on a real tinySA yet. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
 
 ![Home screen, tinySA Ultra](docs/screenshots/ultra/01-home.png)
 
@@ -64,7 +62,7 @@ The answer comes first, in one bar across the top: YOUR RADIO LOOKS CLEAN, CLOSE
 |---|---|
 | ![](docs/screenshots/ultra/06-tx-live.png) | ![](docs/screenshots/ultra/06b-tx-fail.png) |
 
-On the Ultra, the next time you open it, it offers "Same setup as last time?" so a re-check takes two taps. On the Basic, an arrow at the edge of the screen points at the jack to use (LOW or HIGH).
+On the Ultra, the next time you open it, it offers "Same setup as last time?" so a re-check takes two taps.
 
 A red result isn't always the radio's fault. Too much signal can make harmonics inside the tinySA itself, and an attenuator that isn't the value printed on it throws the reading off. Check those before blaming the radio.
 
@@ -88,21 +86,24 @@ How **Is it real?** decides:
    - If the reading rises, the signal doesn't come from the antenna.
 2. It turns spur reduction on, which shifts the tinySA's IF. If the signal disappears, it's an image or spur.
 
-On the Basic it also warns about multiples of 48 MHz, which is the tinySA's own clock.
 
-### tinySA Basic
+## Ultra and Basic: why they are different
 
-The Basic gets the same screens with its own fonts.
+**The rule: SpecStik should add to your tinySA and take nothing away.** How that works out depends on how much room the model has.
 
-| Home | Check my radio | Scan a band |
+| | tinySA Ultra / Ultra+ | tinySA Basic |
 |---|---|---|
-| ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/08-band-scan.png) |
+| Memory for programs (flash) | 240 KB, about 35 KB free with the stock firmware | 116 KB, about 6 KB free with the stock firmware |
+| How SpecStik fits | **Added on top.** Every stock screen, menu and feature is still there under **Expert**. | **Planned: SpecStik takes over the screen**, the way DipStick does on the NanoVNA. There is no room for both. |
+| What you get | All SpecStik screens, plus the complete stock firmware | All SpecStik screens and a plain Manual screen (start, stop, RBW, attenuation, marker). The stock menus are not included. |
+| PC control over USB | Unchanged | Unchanged |
+| Going back to stock | Flash a stock `.bin` | Flash a stock `.bin` |
 
-The Basic's flash memory was full. To make room for SpecStik, these rarely used Expert extras are left out of the Basic build: curve edit, linearity, quasi-peak, channel power, listen, the level line, remote desktop (live screen mirroring to a PC; screen captures still work) and the one-letter fast USB commands (the normal USB commands are unchanged). Everything else in the normal tinySA menus is unchanged. The Ultra keeps all of its features.
+On the Ultra nothing is lost: SpecStik is built with the stock firmware's own compiler settings, all stock features are compiled in, and the SpecStik screens use no more stack than the stock screens do.
 
-The Basic also uses the stock tinySA fonts rather than the DipStick fonts, and has no Home icons or "same as last time" screen: they wouldn't fit in its flash.
+On the Basic the chip is nearly full before SpecStik is added. The first Basic builds squeezed both in by compiling everything for size and leaving out some stock features. That is what stopped them from starting on real hardware (issue #1), so the Basic is being reworked as a SpecStik-only firmware instead. If you need the stock menus on a Basic, the stock firmware is one flash away, and you can switch back and forth as often as you like.
 
-On the Basic, bands above 350 MHz use the **HIGH** jack (an arrow on the screen points at the jack). Harmonics are measured on the LOW input only, so they're shown up to 350 MHz.
+The [user guide](docs/USER-GUIDE.md) explains every screen and how to install, test and go back.
 
 All screenshots are in [docs/screenshots](docs/screenshots).
 
@@ -121,7 +122,7 @@ Your settings, calibration and presets stay as they are when you install SpecSti
 1. Put the tinySA in DFU mode: CONFIG > DFU, or hold the jog button while switching it on.
 2. Flash the file with dfu-util, or with any tool that can program STM32 DFU devices:
 
-       dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D SpecStik-Basic-<version>.bin
+       dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D SpecStik-Ultra-<version>.bin
 
 To go back to the stock firmware, flash a stock tinySA `.bin` the same way.
 
@@ -133,11 +134,13 @@ Check the download against `SHA256SUMS-<version>.txt` from the release:
 
     git clone --recursive https://github.com/HamRadioDude/SpecStik.git
     cd SpecStik
-    ./ss_build.sh            # both models -> release/
+    ./ss_build.sh            # -> release/ (Ultra only for now)
 
-You need `gcc-arm-none-eabi` and `make` (see [README-tinySA.md](README-tinySA.md)). The build uses UTC and the last commit's time, so the same source always gives the same `.bin`.
+You need `make` and the compiler the tinySA firmware is developed with: **Arm GNU Toolchain 11.3.Rel1** (`arm-none-eabi-gcc` 11.3.1; see [README-tinySA.md](README-tinySA.md)). The build script refuses other versions unless you set `SS_ANY_GCC=1`, because other versions have not been tested on hardware. The build uses UTC and the last commit's time, so the same source always gives the same `.bin`.
 
-Most of the code is built for size (`-Os`). The radio and LCD drivers keep the stock `-Og` so their timing doesn't change.
+The build flags are the stock firmware's own, unchanged. Only SpecStik's own screen code is compiled for size, with the same `#pragma` the stock firmware uses for its own screens. Building the whole firmware with `-Os` stops the Basic from starting (issue #1).
+
+SpecStik draws its screens from the top of the sweep thread (`ss_poll()` in `main.c`), not from inside `draw_all()`, so it adds nothing to the deepest stack use of the stock firmware.
 
 ### See the screens on a PC
 
@@ -163,7 +166,7 @@ SpecStik runs on every model the stock tinySA firmware (V1.4345) supports. The U
 
 | Model | Hardware | File | Tested on hardware? |
 |---|---|---|---|
-| tinySA (Basic) | all versions | SpecStik-Basic | **white screen, do not flash** ([#1](https://github.com/HamRadioDude/SpecStik/issues/1)) |
+| tinySA (Basic) | all versions | none yet | earlier builds gave a white screen ([#1](https://github.com/HamRadioDude/SpecStik/issues/1)); a reworked build is coming |
 | tinySA Ultra ZS405 | V0.4.5.1 | SpecStik-Ultra | not yet |
 | tinySA Ultra+ ZS406 | V0.4.6 | SpecStik-Ultra | not yet |
 | tinySA Ultra+ ZS407 | V0.5.4 | SpecStik-Ultra | not yet |

@@ -1680,6 +1680,7 @@ void ui_mode_normal(void);
 // SpecStik easy screens (ss_ui.c)
 bool ss_ui_process(void);
 bool ss_draw(bool flush);
+void ss_poll(bool completed);
 bool ss_active(void);
 void ss_enter(void);
 void ss_start(void);

@@ -388,6 +388,7 @@ static THD_FUNCTION(Thread1, arg)
     // plot trace and other indications as raster
     draw_all(completed);  // flush markmap only if scan completed to prevent
                           // remaining traces
+    ss_poll(completed);   // SpecStik screens draw here, at the top of the thread's stack
 #ifdef __WATCHDOG__
     wdgReset(&WDGD1);
 #endif
