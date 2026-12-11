@@ -92,15 +92,8 @@
 #define __LIMITS__
 #define __CURVE_EDIT__
 #ifdef TINYSA3
-// SpecStik: the Basic's flash is full, these expert extras make room for the easy screens
-#undef __CURVE_EDIT__
-#undef __LINEARITY__
-#undef __QUASI_PEAK__
-#undef __CHANNEL_POWER__
-#undef __LISTEN__
-#undef __DRAW_LINE__
-#undef __REMOTE_DESKTOP__
-#undef __SINGLE_LETTER__
+// SpecStik on the Basic replaces the stock screens (there is no room for both)
+#define SS_ONLY
 #define __HAS_DFU__
 #define __MCU_CLOCK_SHIFT__
 #define __HAM_BAND__
@@ -1681,6 +1674,7 @@ void ui_mode_normal(void);
 bool ss_ui_process(void);
 bool ss_draw(bool flush);
 void ss_poll(bool completed);
+void ss_test_result(int i, int status, const char *cause);
 bool ss_active(void);
 void ss_enter(void);
 void ss_start(void);

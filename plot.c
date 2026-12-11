@@ -175,6 +175,9 @@ static void apply_grid(int16_t offset, int16_t width, freq_t span)
 
 void update_grid(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   int16_t offset;
   int16_t width;
   freq_t span;
@@ -184,6 +187,9 @@ void update_grid(void)
 
 void update_grid_if_changed(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   int16_t offset;
   int16_t width;
   freq_t span;
@@ -1156,6 +1162,9 @@ search_nearest_index(int x, int y, int t)
 void
 plot_into_index(measurement_t measured)
 {
+#ifdef SS_ONLY
+  (void)measured; return;
+#endif
   int t;
 //  START_PROFILE
   trace_into_index_x_array(trace_index_x, sweep_points);
@@ -1442,6 +1451,9 @@ draw_all_cells(bool flush_markmap)
 void
 draw_all(bool flush)
 {
+#ifdef SS_ONLY
+  (void)flush; redraw_request = 0; return;
+#endif
   if (ss_draw(flush)) { redraw_request = 0; return; }   // SpecStik owns the screen
   if (isFullScreenMode()) return;
 #ifdef __LEVEL_METER__
@@ -1668,6 +1680,9 @@ static msg_t cellPut10x14(void *ip, uint8_t ch) {
 
 // Simple print in buffer function
 int cell_printf(int16_t x, int16_t y, const char *fmt, ...) {
+#ifdef SS_ONLY
+  (void)x; (void)y; (void)fmt; return 0;
+#endif
   // skip always if right
   if (x>=CELLWIDTH) return 0;
   // Init small cell print stream
@@ -2214,6 +2229,9 @@ request_to_redraw_grid(void)
 void
 redraw_frame(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   if (UI_OFF) return;
   ili9341_set_background(LCD_BG_COLOR);
   ili9341_clear_screen();
@@ -2243,6 +2261,9 @@ int display_test_pattern(pixel_t p)
 
 int display_test(void)
 {
+#ifdef SS_ONLY
+  return 0;
+#endif
 #if 0
   if (!display_test_pattern(RGB565(0,0,0)))
       return false;
@@ -2432,6 +2453,9 @@ set_waterfall(void)
 void
 disable_waterfall(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   setting.waterfall = W_OFF;
   set_level_meter_or_waterfall();
 }

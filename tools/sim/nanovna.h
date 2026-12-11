@@ -25,6 +25,9 @@ extern bool ui_off;
 #define LCD_HEIGHT 240
 typedef uint32_t freq_t;
 #define DEFAULT_MAX_FREQ 350000000
+#define HIGH_MIN_FREQ_MHZ 240
+#define HIGH_MAX_FREQ_MHZ 959
+#define SS_ONLY                      // the Basic build is SpecStik only
 #endif
 #define VERSION "sim"
 
@@ -37,25 +40,7 @@ void ili9341_bulk(int x, int y, int w, int h);
 void ili9341_fill(int x, int y, int w, int h);
 void ili9341_set_background(uint16_t idx);
 void ili9341_clear_screen(void);
-void ili9341_drawstring_7x13(const char *s, int x, int y);
-void ili9341_drawstring_10x14(const char *s, int x, int y);
-int  ili9341_drawstring_size(const char *s, int x, int y, uint8_t size, int x_max);
 #define LCD_BG_COLOR 0
-
-extern const uint8_t x7x11b_bits[];
-extern const uint8_t x10x14_bits[];
-#define _BMP8(d)  ((d)&0xFF)
-#define _BMP16(d) (((d)>>8)&0xFF), ((d)&0xFF)
-#define bFONT_START_CHAR   0x16
-#define bFONT_GET_HEIGHT     11
-#define bFONT_GET_DATA(ch)   (  &x7x11b_bits[(ch-bFONT_START_CHAR)*bFONT_GET_HEIGHT])
-#define bFONT_GET_WIDTH(ch)  (8-(x7x11b_bits[(ch-bFONT_START_CHAR)*bFONT_GET_HEIGHT]&7))
-#define wFONT_START_CHAR   0x16
-#define wFONT_MAX_WIDTH      12
-#define wFONT_GET_HEIGHT     14
-#define wFONT_STR_HEIGHT     16
-#define wFONT_GET_DATA(ch)   (   &x10x14_bits[(ch-wFONT_START_CHAR)*2*wFONT_GET_HEIGHT  ])
-#define wFONT_GET_WIDTH(ch)  (14-(x10x14_bits[(ch-wFONT_START_CHAR)*2*wFONT_GET_HEIGHT+1]&0x7))
 
 int plot_printf(char *str, int size, const char *fmt, ...);
 
@@ -99,6 +84,16 @@ void pwm_start(int f);
 void pwm_stop(void);
 void touch_cal_exec(void);
 void ui_mode_normal(void);
+void set_RBW(uint32_t rbw_x10);
+void set_refer_output(int v);
+void set_10mhz(freq_t f);
+float set_actual_power(float level);
+void enter_dfu(void);
+void touch_draw_test(void);
+const char *get_hw_version_text(void);
+#define TRACE_ACTUAL 0
+typedef struct { uint8_t trace; int16_t index; } marker_t;
+extern marker_t markers[4];
 
 // UI plumbing
 #define REDRAW_FREQUENCY  (1<<1)

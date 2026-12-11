@@ -23,33 +23,6 @@ void ili9341_bulk(int x, int y, int w, int h) { for (int i = 0; i < w * h; i++) 
 void ili9341_fill(int x, int y, int w, int h) { for (int i = 0; i < w * h; i++) put(x + i % w, y + i / w, background_color); }
 void ili9341_set_background(uint16_t idx) { (void)idx; background_color = 0; }
 void ili9341_clear_screen(void) { memset(fb, 0, sizeof fb); }
-#ifndef TINYSA4
-static void blit(int x, int y, int w, int h, const uint8_t *bits) {
-  int bw = (w + 7) / 8;
-  for (int r = 0; r < h; r++) for (int c = 0; c < w; c++)
-    put(x + c, y + r, (bits[r * bw + c / 8] & (0x80 >> (c & 7))) ? foreground_color : background_color);
-}
-void ili9341_drawstring_7x13(const char *s, int x, int y) {
-  for (; *s; s++) { int w = bFONT_GET_WIDTH((uint8_t)*s); blit(x, y, w, bFONT_GET_HEIGHT, bFONT_GET_DATA((uint8_t)*s)); x += w; }
-}
-void ili9341_drawstring_10x14(const char *s, int x, int y) {
-  for (; *s; s++) { int w = wFONT_GET_WIDTH((uint8_t)*s); blit(x, y, w <= 8 ? 9 : w, wFONT_GET_HEIGHT, wFONT_GET_DATA((uint8_t)*s)); x += w; }
-}
-int ili9341_drawstring_size(const char *s, int x, int y, uint8_t size, int x_max) {
-  (void)x_max;
-  for (; *s; s++) {
-    const uint8_t *d = wFONT_GET_DATA((uint8_t)*s);
-    int w = wFONT_GET_WIDTH((uint8_t)*s);
-    for (int r = 0; r < wFONT_GET_HEIGHT; r++) {
-      uint16_t bits = (d[r * 2] << 8) | d[r * 2 + 1];
-      for (int c = 0; c < w; c++) for (int i = 0; i < size; i++) for (int j = 0; j < size; j++)
-        put(x + c * size + j, y + r * size + i, (bits & (0x8000 >> c)) ? foreground_color : background_color);
-    }
-    x += w * size;
-  }
-  return x;
-}
-#endif
 int plot_printf(char *str, int size, const char *fmt, ...) {
   va_list ap; va_start(ap, fmt); int n = vsnprintf(str, size, fmt, ap); va_end(ap); return n;
 }
@@ -70,7 +43,7 @@ config_t config;
 uint16_t redraw_request;
 volatile uint8_t operation_requested;
 static freq_t f0 = 144000000, f1 = 148000000;
-freq_t getFrequency(uint16_t i) { return f0 + (f1 - f0) * i / (sweep_points - 1); }
+freq_t getFrequency(uint16_t i) { return (freq_t)(f0 + (uint64_t)(f1 - f0) * i / (sweep_points - 1)); }
 void reset_settings(int m) { (void)m; }
 void set_unit(int u) { (void)u; }
 void set_external_gain(float g) { (void)g; }
@@ -94,6 +67,14 @@ void pwm_start(int f) { (void)f; }
 void pwm_stop(void) {}
 void touch_cal_exec(void) {}
 void ui_mode_normal(void) {}
+void set_RBW(uint32_t rbw_x10) { (void)rbw_x10; }
+void set_refer_output(int v) { (void)v; }
+void set_10mhz(freq_t f) { (void)f; }
+float set_actual_power(float level) { (void)level; return 0; }
+void enter_dfu(void) {}
+void touch_draw_test(void) {}
+const char *get_hw_version_text(void) { return "V0.4.5.1"; }
+marker_t markers[4];
 int btn_check(void) { return 0; }
 int btn_wait_release(void) { return 0; }
 int touch_check(void) { return 0; }
@@ -198,5 +179,21 @@ int main(int argc, char **argv) {
   ss_go(SC_ULTRA); show(dir, "16-ultra-mode");
 #endif
   ss_go(SC_ABOUT); show(dir, "17-about");
+#ifdef SS_ONLY
+  float m3[] = {98.1f, 145.2f, 222.0f}, d3[] = {-42.0f, -66.0f, -80.0f};
+  S.minput = 0; ss_man_range(); set_sweep_frequency(ST_START, S.mf0); set_sweep_frequency(ST_STOP, S.mf1);
+  spectrum(m3, d3, 3);
+  S.peak = -42.0f; ss_go(SC_MANUAL); S.newdata = true; S.mark = ss_peak(false); show(dir, "18-manual");
+  ss_go(SC_MAN_SETUP); show(dir, "19-manual-setup");
+  ss_keypad(KT_START); strcpy(S.kb, "144.2"); S.kn = 5; show(dir, "20-keypad");
+  { float m4[] = {433.9f}, d4[] = {-33.4f};
+    set_sweep_frequency(ST_START, SS_HIGH_MIN); set_sweep_frequency(ST_STOP, SS_HIGH_MAX); spectrum(m4, d4, 1); }
+  ss_go(SC_CALH); S.newdata = true; show(dir, "21-level-cal-high");
+  ss_go(SC_FREQCAL); show(dir, "22-frequency-cal");
+  ss_go(SC_DFU); show(dir, "23-dfu");
+  ss_handoff(SWEEP_SELFTEST);
+  for (int i = 0; i < 12; i++) ss_test_result(i, i == 7 ? 2 : 1, i == 7 ? "Signal level " : "");
+  save(dir, "24-self-test");
+#endif
   return 0;
 }

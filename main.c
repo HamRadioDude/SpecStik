@@ -160,7 +160,10 @@ static THD_WORKING_AREA(waThread1, 1224);
 systime_t restart_set_time = 0;
 systime_t restart_interval = 0;
 #else
-static THD_WORKING_AREA(waThread1, 768);
+// SpecStik-only Basic: the stock screens are gone, which frees RAM (their buffers) and
+// removes the deepest stock call paths. Some of that RAM goes to the sweep thread's
+// stack: 768 bytes was down to a few dozen spare in the stock firmware (issue #1).
+static THD_WORKING_AREA(waThread1, 1024);
 bool has_esd = false;
 #endif
 // Run the console command the shell thread handed over. Always in the sweep thread, so a command

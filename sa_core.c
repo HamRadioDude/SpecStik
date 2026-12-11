@@ -7173,6 +7173,9 @@ int test_validate(int i)
   if (current_test_status != TS_PASS || test_case[i+1].kind == TC_END)
     test_wait = true;
   test_status[i] = current_test_status;     // Must be set before draw_all() !!!!!!!!
+#ifdef SS_ONLY
+  ss_test_result(i, current_test_status, test_fail_cause[i]);   // SpecStik shows the result, there is no stock screen
+#endif
   //  draw_frequencies();
 //  draw_cal_status();
 //  redraw_request |= REDRAW_CAL_STATUS;

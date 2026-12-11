@@ -2,7 +2,7 @@
 
 SpecStik is firmware for the tinySA spectrum analyzer that puts the common ham radio jobs on big, plain buttons. This guide covers what it does, how to install it, how to use each screen, and how to go back to the stock firmware.
 
-> **SpecStik is a pre-release and has not run on a real tinySA Ultra yet.** Treat every reading as unconfirmed until testers report back. There is no working build for the tinySA Basic yet; see [Which tinySA do I have, and what do I get?](#which-tinysa-do-i-have-and-what-do-i-get)
+> **SpecStik is a pre-release and has not run on a real tinySA Ultra yet.** Treat every reading as unconfirmed until testers report back. The tinySA Basic build is a test build that is still being checked on hardware; see [Which tinySA do I have, and what do I get?](#which-tinysa-do-i-have-and-what-do-i-get)
 
 ## The one safety rule
 
@@ -23,20 +23,24 @@ The Ultra has room to spare, so SpecStik sits on top of the complete stock firmw
 - Your settings, calibration and presets are kept.
 - PC control over USB works as before.
 
-### tinySA Basic: SpecStik will take over the screen
+### tinySA Basic: SpecStik takes over the screen
 
 The Basic's memory is almost full with the stock firmware alone: about 6 KB is free, and SpecStik needs several times that. The first Basic builds tried to fit both. They did not start on real hardware (a white screen), so they were withdrawn.
 
-The reworked Basic build will work the way DipStick does on the NanoVNA: SpecStik becomes the whole on-screen interface.
+The Basic build now works the way DipStick does on the NanoVNA: SpecStik is the whole on-screen interface.
 
-- You will get every SpecStik screen, plus a plain **Manual** screen for setting start, stop, RBW and attenuation by hand.
-- The stock menus will not be included. Features that only exist there, such as the waterfall and the special measurement modes, will not be on the screen.
+- You get every SpecStik screen, in the same font as the Ultra.
+- **Manual** (bottom left of the Home screen) lets you set the analyzer by hand: start and stop frequency, which jack, attenuation and RBW, with a marker.
+- **Settings & cal** has Level Cal for both jacks, Self Test, Touch Cal, Touch Test, Frequency cal, update mode (DFU) and factory reset.
+- The stock menus are not included. The waterfall, extra traces, presets, the special measurement modes and the deep expert tuning are not on the screen.
 - PC control over USB stays.
 - The stock firmware is one flash away, and you can switch back and forth as often as you like. Nothing on the tinySA is changed permanently.
 
-This guide will be updated when the Basic build has been tested on a real unit.
+**The Basic build is a test build.** Until a tester confirms it on a real unit it is only handed out through [issue #1](https://github.com/HamRadioDude/SpecStik/issues/1), not as a release.
 
-## Install (Ultra)
+## Install
+
+The steps below are for the Ultra. The Basic has no SD card: use the USB (DFU) steps with the Basic file.
 
 Your settings and calibration stay as they are.
 
@@ -113,12 +117,31 @@ A test signal for checking a receiver, set in S-units: S9 is -73 dBm below 30 MH
 
 For hunting down interference. Pick a range, put the antenna on and walk around. The big number and the bar go up as you get closer to the source, the red mark holds the highest level seen, and "hotter" or "colder" tells you which way it is going. **Sound** adds a tone that rises with the signal.
 
-### Fix / calibrate
+### Fix / calibrate (Ultra)
 
 - **Level Cal:** makes the dBm readings exact. Connect the short cable between the two jacks, tap Go and wait.
 - **Self Test:** checks that the tinySA works, with the same cable.
 - **Touch Cal:** for when taps land in the wrong place.
 - **Fix my tinySA:** back to factory settings, for when the trace is a flat line or the tinySA ignores changes. It erases all settings and your level calibration, so run Level Cal afterwards.
+
+### Manual (Basic)
+
+For setting the analyzer by hand. The graph shows the range you chose; tap it to place a marker, or tap **Peak**. **Setup** opens:
+
+- **Start** and **Stop:** tap one and type the frequency in MHz.
+- **LOW jack / HIGH jack:** LOW covers 0.1 to 350 MHz and has the attenuator, HIGH covers 240 to 959 MHz.
+- **Atten:** auto, or a fixed 0 to 30 dB (LOW jack only). More attenuation protects against overload from strong signals.
+- **RBW:** auto, or a fixed filter width. Narrower separates close signals and lowers the noise, but sweeps slower.
+
+### Settings & calibration (Basic)
+
+- **Level Cal, LOW jack:** connect the short cable between the two jacks, tap Go and wait.
+- **Level Cal, HIGH jack:** feed a steady signal of known level into the HIGH jack, tap **Set level** and type its real level in dBm.
+- **Self Test:** with the cable between the two jacks. Each test shows PASS or FAIL.
+- **Touch Cal / Touch Test:** set and check where taps land.
+- **Frequency cal:** puts a 10 MHz test signal on the calibration output. Measure it with a frequency counter you trust and type what you measured.
+- **Update (DFU):** starts update mode for loading firmware over USB.
+- **Factory reset:** back to factory settings. Run Level Cal afterwards.
 
 ### Expert (Ultra)
 

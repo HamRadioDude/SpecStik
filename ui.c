@@ -2405,6 +2405,10 @@ UI_FUNCTION_CALLBACK(menu_autosettings_cb)
   (void)item;
   (void)data;
   reset_settings(setting.mode);
+#ifdef SS_ONLY
+  dirty = true;
+  return;
+#endif
 
   markers_reset();
   //  set_refer_output(1);
@@ -3407,6 +3411,9 @@ leave:
 
 void ui_measure(int m, int argc, char *argv[])
 {
+#ifdef SS_ONLY
+  (void)m; (void)argc; (void)argv; return;
+#endif
   ui_mode_normal();
   menu_current_level = 0;
   measure_argc = argc;
@@ -6261,6 +6268,9 @@ static void fetch_numeric_target(uint8_t mode)
 void
 set_numeric_value(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   switch (keypad_mode) {
   case KM_START:
     set_sweep_frequency(ST_START, uistat.freq_value - (setting.frequency_offset - FREQUENCY_SHIFT));
@@ -6588,6 +6598,9 @@ set_numeric_value(void)
 void
 menu_move_top(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   while (menu_current_level > 0)
     menu_move_back(false);
 }
@@ -6667,6 +6680,9 @@ const char *month[] = { "Jan", "Feb", "Mar","Apr","May","Jun","Jul","Aug","Sep",
 
 void draw_cal_status(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   if (UI_OFF) return;
 #define BLEN    7
   char buf[BLEN+1];
@@ -7050,6 +7066,9 @@ const menuitem_t *menu_stack[MENU_STACK_DEPTH_MAX] = {
 
 int current_menu_is_form(void)
 {
+#ifdef SS_ONLY
+  return 0;
+#endif
   return menu_stack[menu_current_level]->type & MT_FORM;
 }
 
@@ -7141,12 +7160,18 @@ menu_push_submenu(const menuitem_t *submenu)
 void
 menu_push_lowoutput(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   menu_push_submenu(menu_lowoutputmode);
 }
 
 void
 menu_push_highoutput(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   menu_push_submenu(menu_highoutputmode);
 }
 
@@ -7154,6 +7179,9 @@ menu_push_highoutput(void)
 static void
 menu_move_top(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   if (menu_current_level == 0)
     return;
   menu_current_level = 0;
@@ -7166,6 +7194,9 @@ menu_move_top(void)
 void
 menu_invoke(int item)
 {
+#ifdef SS_ONLY
+  (void)item; return;
+#endif
   int sub_item;
   const menuitem_t *menu = current_menu_item(item, &sub_item);
   if (menu == NULL) return;
@@ -7871,6 +7902,9 @@ menu_apply_touch(int touch_x, int touch_y)
 void
 draw_menu(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
   draw_menu_buttons(menu_stack[menu_current_level], -1);
 }
 
@@ -7942,6 +7976,9 @@ leave_ui_mode()
 void
 ui_mode_menu(void)
 {
+#ifdef SS_ONLY
+  return;
+#endif
 //  if (ui_mode == UI_MENU)
 //    return;
   ui_mode = UI_MENU;
@@ -7979,6 +8016,9 @@ ui_mode_keypad(int _keypad_mode)
 void
 ui_mode_normal(void)
 {
+#ifdef SS_ONLY
+  ui_mode = UI_NORMAL; return;
+#endif
   if (ui_mode == UI_NORMAL)
     return;
   if (current_menu_is_form())
@@ -8925,6 +8965,10 @@ static uint16_t previous_button_state = 0;
 void
 ui_process(void)
 {
+#ifdef SS_ONLY
+  ss_ui_process();
+  return;
+#endif
   if (ss_ui_process()) return;       // SpecStik screens
 #ifdef __USE_SD_CARD__
   // SD icon repeat, only from the normal screen: a capture would close an open menu
