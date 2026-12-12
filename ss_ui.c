@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.6.1-pre"
+#define SS_VERSION "0.6.2-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -113,6 +113,7 @@ static struct {
   uint8_t gmod, glevel, gstep, gon;         // Generator
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
   uint8_t reset_arm, small, tile, lastv, hscr;   // hscr: the screen Help was opened from
+  uint8_t manfor;                           // Manual setup opened for: 0 the Manual graph, 1 Find noise
   uint8_t minput, matt, mrbw, kt, kn;       // Manual screen and keypad
   int16_t kidx;
   char kb[12];
@@ -565,7 +566,7 @@ static float ss_plot_top(float peak) {
 //------------------------------------------------------------------------------
 static const char *ss_band_label(int i) { return i < SS_BANDS ? ss_bands[i].name : "Custom"; }
 static const char *ss_power_label(int i) { return ss_powers[i].name; }
-static const char *ss_range_label(int i) { return ss_ranges[i].name; }
+static const char *ss_range_label(int i) { return i < SS_RANGES ? ss_ranges[i].name : "Custom range"; }
 
 static void ss_open_band_list(uint8_t purpose, uint8_t back) { S.bfor = purpose; S.back = back; ss_go(SC_BANDS); }
 
@@ -597,6 +598,7 @@ static const char *const ss_home_items[6] = {"Check my radio\nWatts + harmonics"
 static const char *const ss_home_items[6] = {"Check my\nradio", "Is it\nreal?", "Scan a\nband", "Test a\nreceiver", "Find\nnoise", "Settings"};
 #endif
 static void ss_man_start(void);
+static void ss_man_range(void);
 static void scr_home(void) {
   ss_title(SS_NAME, SS_VERSION);
   int i = -1, gw = (SW - S_PAD) / 3, gh = (S_KEYS_Y - S_TOP) / 2;
@@ -1139,8 +1141,13 @@ static void scr_gen(void) {
 static void scr_hunt_range(void) {
   ss_title("Find noise: range", NULL);
   int y = ss_para(S_TOP, T_SMALL, C_MUTED, "Put the antenna on, then walk around: the meter goes up near the source.");
-  int i = ss_grid(SS_RANGES, 3, y, S_KEYS_Y, ss_range_label, -1);
+  int i = ss_grid(SS_RANGES + 1, 2, y, S_KEYS_Y, ss_range_label, -1);
   if (ss_back()) { ss_go(SC_HOME); return; }
+  if (i == SS_RANGES) {                                  // a range of your own, to leave out strong stations
+    S.manfor = 1;
+    if (S.mf1 == 0) ss_man_range();
+    ss_go(SC_MAN_SETUP); return;
+  }
   if (i >= 0) {
     S.hrange = i;
     if (ss_need_ultra(KHZ(ss_ranges[i].hi))) { S.after_ultra = BF_SCAN; ss_go(SC_ULTRA); return; }
@@ -1152,7 +1159,7 @@ static void scr_hunt_range(void) {
 }
 static void scr_hunt(void) {
   char b[40];
-  ss_title("Find noise", ss_ranges[S.hrange].name);
+  ss_title("Find noise", ss_range_label(S.hrange));
   if (ss_back()) {
 #ifdef TINYSA4
     pwm_stop();
@@ -1430,6 +1437,7 @@ static void ss_man_apply(void) {
   S.peak = -200.0f;
 }
 static void ss_man_start(void) {
+  S.manfor = 0;
   if (S.mf1 == 0) ss_man_range();
   ss_man_apply();
   ss_go(SC_MANUAL);
@@ -1465,7 +1473,7 @@ static const char *ss_att_label(int i) { static const char *const t[] = {"Atten\
 static const char *ss_rbw_label(int i) { static const char *const t[] = {"RBW\nauto", "3k", "10k", "30k", "100k", "300k", "600k"}; return t[i]; }
 static void scr_man_setup(void) {
   char b[40];
-  ss_title("Manual: setup", NULL);
+  ss_title(S.manfor ? "Find noise: your range" : "Manual: setup", NULL);
   int y = S_TOP, rh = (S_KEYS_Y - S_TOP) / SS_MAN_ROWS, hw = (SW - S_PAD) / 2;
   memcpy(b, "Start\n", 6); ss_fmt_mhz(b + 6, sizeof b - 6, S.mf0);
   if (ss_btn(S_PAD, y, hw - S_PAD, rh - S_PAD, b, C_KEY, C_TEXT)) { ss_keypad(KT_START); return; }
@@ -1486,9 +1494,17 @@ static void scr_man_setup(void) {
   i = ss_grid(7, 7, y, y + rh, ss_rbw_label, S.mrbw);
   if (i >= 0) S.mrbw = i;
   S.small = 0;
-  if (ss_back()) { ss_man_apply(); ss_go(SC_MANUAL); return; }
+  bool done = ss_back();
   ss_key(1, NULL); ss_key(2, NULL);
-  if (ss_key(3, "Done")) { ss_man_apply(); ss_go(SC_MANUAL); }
+  if (ss_key(3, "Done") || done) {
+    ss_man_apply();
+    if (S.manfor) {                                      // Find noise on this range
+      S.hrange = SS_RANGES;
+      S.maxhold = -200.0f; S.last = -200.0f; S.peak = -200.0f;
+      S.sound = (SS_CFG[3] & SSF_SOUND) != 0;
+      ss_go(SC_HUNT);
+    } else ss_go(SC_MANUAL);
+  }
 }
 
 // "146.52" -> Hz

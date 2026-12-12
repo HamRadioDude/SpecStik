@@ -31,7 +31,7 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 | **Is it real?** | Tap a signal and the tinySA runs three quick tests. The answer is REAL SIGNAL, OVERLOAD (made inside the tinySA by a strong signal), INSIDE THE tinySA, or IMAGE / SPUR. |
 | **Scan a band** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
 | **Test a receiver** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
-| **Find noise** (RFI hunt) | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. |
+| **Find noise** (RFI hunt) | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. **Custom range** leaves out strong stations such as FM broadcast. |
 | **Settings** | A list with the current value beside each row: colour theme, brightness and sound (Ultra), **Calibrate** (guided Level Cal, Self Test, Touch Cal), **Update firmware** and **Factory reset** (for when the trace is a flat line). |
 | **Help** | Tap the top bar of any screen (the **?**) for a short page about that screen. |
 | **Manual** | A range of your own: type a start and stop frequency, set attenuation and RBW. Also reached from **Custom** in the Scan a band list. |

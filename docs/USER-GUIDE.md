@@ -125,6 +125,8 @@ A test signal for checking a receiver, set in S-units: S9 is -73 dBm below 30 MH
 
 For hunting down interference. Pick a range, put the antenna on and walk around. The big number and the bar go up as you get closer to the source, the red mark holds the highest level seen, and "hotter" or "colder" tells you which way it is going. **Sound** adds a tone that rises with the signal.
 
+The meter shows the strongest thing in the range, which in VHF is often an FM broadcast station and not the noise you are after. **Custom range** opens the same setup screen as Manual: type a start and stop frequency that leaves the station out (for example 109 to 300 MHz) and tap **Done**. A custom range uses the attenuation and RBW chosen there, and on the Ultra the built-in amplifier is not switched on for it.
+
 ### Manual
 
 A range of your own, set by hand. Open it with **Custom** in the Scan a band list, or with **Manual** on the Basic's Home screen. The graph shows the range you chose; tap it to place a marker, or tap **Peak**. **Setup** opens:

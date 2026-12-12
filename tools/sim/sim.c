@@ -178,6 +178,7 @@ int main(int argc, char **argv) {
   float m2[] = {7.08f, 14.2f}, d2[] = {-61.0f, -79.0f};
   spectrum(m2, d2, 2);
   S.hrange = 0; S.peak = -70.0f; S.maxhold = -55.0f; ss_go(SC_HUNT); S.newdata = true; show(dir, "12-rfi-hunt");
+  ss_go(SC_HUNT_RANGE); show(dir, "12a-noise-ranges");
   S.hscr = SC_TX_LIVE; ss_go(SC_HELP); show(dir, "25-help");
   ss_go(SC_SETTINGS); show(dir, "13-settings");
   SS_CFG[3] |= 6; TH = ss_themes[3]; show(dir, "13c-settings-cb-safe");
