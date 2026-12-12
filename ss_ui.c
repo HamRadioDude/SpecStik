@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.4.0-pre"
+#define SS_VERSION "0.4.1-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -902,7 +902,30 @@ static void scr_tx_live(void) {
 // BAND SCAN and IS IT REAL?
 //------------------------------------------------------------------------------
 static int ss_px, ss_py, ss_pw, ss_ph;
-static void ss_plot_area(void) { ss_px = S_PAD; ss_py = S_TOP + LINE_H(T_BIG); ss_pw = SW - 2 * S_PAD; ss_ph = S_KEYS_Y - ss_py - S_PAD; ss_ph -= ss_ph % 8; }
+// The graph of Scan a band and Manual, with room for a dBm scale on the left and
+// frequencies underneath
+#define SS_SCALE_W (ss_width(T_SMALL, "-100") + 4)
+static void ss_plot_area(void) {
+  ss_px = S_PAD + SS_SCALE_W; ss_py = S_TOP + LINE_H(T_BIG);
+  ss_pw = SW - S_PAD - ss_px; ss_pw -= ss_pw % 10;
+  ss_ph = S_KEYS_Y - ss_py - ss_font_h(T_SMALL) - 4; ss_ph -= ss_ph % 8;
+}
+static void ss_plot_scales(float top) {
+  char b[16];
+  int fh = ss_font_h(T_SMALL);
+  for (int d = 0; d <= 8; d += 2) {                      // a dBm label every 20 dB
+    int y = ss_py + d * ss_ph / 8 - fh / 2;
+    if (y < ss_py) y = ss_py;
+    if (y > ss_py + ss_ph - fh) y = ss_py + ss_ph - fh;
+    plot_printf(b, sizeof b, "%d", (int)top - d * 10);
+    ss_textf(ss_px - 4, y, 2, T_SMALL, C_MUTED, C_BG, SS_SCALE_W - 2, b);
+  }
+  for (int k = 0; k < 3; k++) {                          // start, middle and stop in MHz
+    uint32_t khz = (uint32_t)(getFrequency(k * (sweep_points - 1) / 2) / 1000);
+    plot_printf(b, sizeof b, k == 2 ? "%d.%03d MHz" : "%d.%03d", (int)(khz / 1000), (int)(khz % 1000));
+    ss_textf(k == 0 ? ss_px : k == 1 ? ss_px + ss_pw / 2 : ss_px + ss_pw, ss_py + ss_ph + 2, k, T_SMALL, C_MUTED, C_BG, ss_pw / 3 - 4, b);
+  }
+}
 
 // Readout of the marker (or the peak) and the spectrum: Scan a band and Manual
 static void ss_scan_body(void) {
@@ -916,7 +939,9 @@ static void ss_scan_body(void) {
     plot_printf(b, sizeof b, "%.1f dBm", actual_t[i]);
     ss_textf(SW - S_PAD, S_TOP, 2, T_BIG, S.mark >= 0 ? C_ACCENT : C_TEXT, C_BG, SW / 3, b);
   }
-  ss_plot(ss_px, ss_py, ss_pw, ss_ph, ss_plot_top(S.peak));
+  float top = ss_plot_top(S.peak);
+  ss_plot_scales(top);
+  ss_plot(ss_px, ss_py, ss_pw, ss_ph, top);
   S.live = true;
 }
 
@@ -1169,26 +1194,44 @@ static const char *ss_hc_label(int i) { return ss_hc_items[i]; }
 // Level Cal and Self Test are the stock routines. They run on the sweep thread and write
 // their own messages on the screen ("Calibration complete", "Touch screen to continue"),
 // so SpecStik shows a plain dark screen and stays out of the way until they finish.
+static uint16_t ss_tdone, ss_tfail;                      // self test results so far, one bit per test
+static const char *ss_tcause;                            // what the last failed test said
+static void ss_test_line(int i, int status, const char *cause) {
+  static const char *const t[] = {"waiting", "PASS", "FAIL", "critical FAIL"};
+  char b[40];
+  plot_printf(b, sizeof b, "Test %d: %s%s", i + 1, status > 1 && cause ? cause : "", t[status]);
+  ss_textf(S_PAD + (i & 1) * (SW / 2), S_PAD + 2 * LINE_H(T_BIG) + (i / 2) * LINE_H(T_SMALL), 0, T_SMALL,
+           status == 1 ? RGB565(46,224,127) : status == 0 ? C_WHITE : RGB565(255,80,80), C_BLACK, SW / 2 - 2 * S_PAD, b);
+}
+static void ss_busy_head(bool cal) {
+  ss_fill(0, 0, SW, SH, C_BLACK);
+  ss_text(SW / 2, S_PAD, 1, T_BIG, C_WHITE, C_BLACK, cal ? "Level Cal is running" : "Self Test is running");
+  ss_text(SW / 2, S_PAD + LINE_H(T_BIG), 1, T_SMALL, C_WHITE, C_BLACK, "Leave the cable connected and wait.");
+}
 static void ss_handoff(uint8_t mode) {
   S.ret_pending = 1;
   S.scr = SC_BUSY; S.dirty = false; S.live = true; S.bn = 0;
-  ss_fill(0, 0, SW, SH, C_BLACK);
-  ss_text(SW / 2, S_PAD, 1, T_BIG, C_WHITE, C_BLACK, mode == SWEEP_CALIBRATE ? "Level Cal is running" : "Self Test is running");
-  ss_text(SW / 2, S_PAD + LINE_H(T_BIG), 1, T_SMALL, C_WHITE, C_BLACK, "Leave the cable connected and wait.");
+  ss_tdone = ss_tfail = 0; ss_tcause = NULL;
+  ss_busy_head(mode == SWEEP_CALIBRATE);
   reset_settings(M_LOW);
   set_external_gain(0);
   background_color = C_BLACK;                            // for the stock routines' own text
   setting.test = 0; setting.test_argument = 0;
   sweep_mode = mode;
 }
-// From the stock self test, after each test: one line per result
+// From the stock self test, after each numbered test: one line per result
 void ss_test_result(int i, int status, const char *cause) {
-  static const char *const t[] = {"waiting", "PASS", "FAIL", "critical FAIL"};
-  char b[40];
-  if (!S.active || (unsigned)status > 3 || !(sweep_mode & SWEEP_SELFTEST)) return;   // not during Level Cal
-  plot_printf(b, sizeof b, "Test %d: %s%s", i + 1, status > 1 && cause ? cause : "", t[status]);
-  ss_textf(S_PAD + (i & 1) * (SW / 2), S_PAD + 2 * LINE_H(T_BIG) + (i / 2) * LINE_H(T_SMALL), 0, T_SMALL,
-           status == 1 ? RGB565(46,224,127) : status == 0 ? C_WHITE : RGB565(255,80,80), C_BLACK, SW / 2 - 2 * S_PAD, b);
+  if (!S.active || (unsigned)status > 3 || (unsigned)i > 15 || !(sweep_mode & SWEEP_SELFTEST)) return;   // not during Level Cal
+  ss_tdone |= 1 << i;
+  if (status > 1) { ss_tfail |= 1 << i; ss_tcause = cause; }
+  ss_test_line(i, status, cause);
+}
+// From the stock display test, which fills the screen with test patterns: put the list back
+void ss_test_screen(void) {
+  if (!S.active || S.scr != SC_BUSY) return;
+  ss_busy_head(false);
+  for (int i = 0; i < 16; i++)
+    if (ss_tdone & (1 << i)) ss_test_line(i, ss_tfail & (1 << i) ? 2 : 1, NULL);
 }
 #else
 static void ss_handoff(uint8_t mode) {                   // run a stock routine, come back after

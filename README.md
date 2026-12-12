@@ -8,18 +8,18 @@ It works on both models:
 
 | Model | Chip | Screen | File |
 |---|---|---|---|
-| tinySA (Basic) | STM32F072 | 2.8" 320x240 | `SpecStik-Basic-<version>.bin` (test build, see below) |
+| tinySA (Basic) | STM32F072 | 2.8" 320x240 | `SpecStik-Basic-<version>.bin` |
 | tinySA Ultra / Ultra+ | STM32F303 | 4" 480x320 | `SpecStik-Ultra-<version>.bin` |
 
 SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinySA) by Erik Kaashoek. Its screen and font code comes from [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick), the easy firmware for the NanoVNA.
 
-> ## ⚠️ tinySA Basic: test build only
+> ## tinySA Basic: use 0.4.0-pre or later
 >
-> The first Basic builds (0.1.0-pre to 0.2.1-pre) gave a **white screen** on a real tinySA Basic and were withdrawn. See [issue #1](https://github.com/HamRadioDude/SpecStik/issues/1). The Basic has since been reworked as a SpecStik-only firmware. That build is being tested on hardware through the issue and is not in a release yet.
+> The first Basic builds (0.1.0-pre to 0.2.1-pre) gave a **white screen** on a real tinySA Basic and were withdrawn. See [issue #1](https://github.com/HamRadioDude/SpecStik/issues/1). The Basic was reworked as a SpecStik-only firmware, and a tester has confirmed that 0.4.0-pre starts and runs on a real unit.
 >
 > If a build does not start: hold the jog switch while switching the tinySA on to enter DFU mode, then flash a stock tinySA `.bin`. The unit is not harmed.
 
-> **Pre-release.** The Ultra build has been checked in a PC simulator but has not run on a real tinySA yet. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
+> **Pre-release.** SpecStik has started and run on one real tinySA Basic and one real tinySA Ultra, each reported by a tester. Nobody has checked its readings against other test equipment yet, so treat PASS / CHECK / FAIL as a guide for now. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
 
 ![Home screen, tinySA Ultra](docs/screenshots/ultra/01-home.png)
 
@@ -178,8 +178,8 @@ SpecStik runs on every model the stock tinySA firmware (V1.4345) supports. The U
 
 | Model | Hardware | File | Tested on hardware? |
 |---|---|---|---|
-| tinySA (Basic) | all versions | SpecStik-Basic (test build) | being tested through [#1](https://github.com/HamRadioDude/SpecStik/issues/1); earlier builds gave a white screen |
-| tinySA Ultra ZS405 | V0.4.5.1 | SpecStik-Ultra | not yet |
+| tinySA (Basic) | all versions | SpecStik-Basic | 0.4.0-pre on one unit (tinySA v0.3): starts, live traces, USB, Level Cal, Self Test. Readings not yet checked. |
+| tinySA Ultra ZS405 | V0.4.5.1 | SpecStik-Ultra | 0.3.0-pre on one unit: starts and shows the Home screen. Other screens and readings not yet reported. |
 | tinySA Ultra+ ZS406 | V0.4.6 | SpecStik-Ultra | not yet |
 | tinySA Ultra+ ZS407 | V0.5.4 | SpecStik-Ultra | not yet |
 

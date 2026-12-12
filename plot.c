@@ -2261,9 +2261,6 @@ int display_test_pattern(pixel_t p)
 
 int display_test(void)
 {
-#ifdef SS_ONLY
-  return 0;
-#endif
 #if 0
   if (!display_test_pattern(RGB565(0,0,0)))
       return false;

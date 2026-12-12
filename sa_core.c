@@ -5423,7 +5423,8 @@ static bool sweep(bool break_on_operation)
   }
 
   bool show_bar = ( MODE_INPUT(setting.mode) ||  setting.frequency_step != 0 || setting.level_sweep != 0.0 )
-    && !isFullScreenMode() && !current_menu_is_form();
+    && !isFullScreenMode() && !current_menu_is_form()
+    && !ss_active();                                     // SpecStik has the screen: no stock progress bar over it
 
 #if 0
 #ifdef TINYSA4
@@ -7060,9 +7061,16 @@ int validate_atten(int i) {
 int validate_display(int tc)
 {
   test_fail_cause[tc] = "Display ";
+#ifdef SS_ONLY
+  int ok = display_test();
+  ss_test_screen();                    // the test pattern wiped SpecStik's list of results: draw it again
+  if (!ok)
+    return(TS_FAIL);
+#else
   if (!display_test()) {
     return(TS_FAIL);
   }
+#endif
   test_fail_cause[tc] = "";
   return(TS_PASS);
 }
@@ -7174,7 +7182,8 @@ int test_validate(int i)
     test_wait = true;
   test_status[i] = current_test_status;     // Must be set before draw_all() !!!!!!!!
 #ifdef SS_ONLY
-  ss_test_result(i, current_test_status, test_fail_cause[i]);   // SpecStik shows the result, there is no stock screen
+  if (i < TEST_END)                    // only the numbered tests, not the checks other routines run through here
+    ss_test_result(i, current_test_status, test_fail_cause[i]);   // SpecStik shows the result, there is no stock screen
 #endif
   //  draw_frequencies();
 //  draw_cal_status();
