@@ -221,9 +221,11 @@ static THD_FUNCTION(Thread1, arg)
   // Init UI and plot grid
   area_height = AREA_HEIGHT_NORMAL;
   ui_init();
+  // SpecStik takes the screen before the stock graph is drawn for the first time, and
+  // draws its Home screen at once, so no stock screen shows at power-on
+  ss_start();
   //Initialize graph plotting
   plot_init();
-  ss_start();                         // SpecStik screens on power-up
 
 #ifdef __SD_CARD_LOAD__
   sd_card_load_config("autoload.ini");
@@ -3645,7 +3647,7 @@ int main(void)
 #ifdef TINYSA4
   ili9341_set_foreground(LCD_FG_COLOR);
   PULSE
-  ili9341_drawstring_7x13("Starting...", 0, 0);
+  ili9341_drawstring_7x13("SpecStik is starting...", 0, 0);
   PULSE
 #ifdef __DISABLE_HOT_INSERT__
   sd_card_inserted_at_boot = SD_Inserted();

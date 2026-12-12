@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.6.0-pre"
+#define SS_VERSION "0.6.1-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -1800,6 +1800,7 @@ void ss_start(void) {
   TH = ss_themes[SS_THEME];
   S.band = SS_CFG[0] ? SS_CFG[0] - 1 : 0;
   ss_enter();
+  ss_render();                                           // Home is on the screen before the first sweep
 }
 
 #pragma GCC pop_options
