@@ -1,5 +1,7 @@
 # SpecStik user guide
 
+There is also an illustrated [user manual](SpecStik-User-Manual.pdf) (PDF) with pictures of every screen.
+
 SpecStik is firmware for the tinySA spectrum analyzer that puts the common ham radio jobs on big, plain buttons. This guide covers what it does, how to install it, how to use each screen, and how to go back to the stock firmware.
 
 > **SpecStik is a pre-release.** It has started and run on one real tinySA Basic and one real tinySA Ultra, each reported by a tester, but nobody has checked its readings against other test equipment yet. Treat every reading as unconfirmed until testers report back. See [Which tinySA do I have, and what do I get?](#which-tinysa-do-i-have-and-what-do-i-get)

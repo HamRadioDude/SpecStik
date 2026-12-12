@@ -116,6 +116,8 @@ What is not on the Basic's screen: the waterfall, extra traces, presets, the spe
 |---|---|---|---|
 | ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/18-manual.png) | ![](docs/screenshots/basic/13-settings.png) |
 
+**New here? Read the [user manual](docs/SpecStik-User-Manual.pdf)** (PDF, 19 pages): the one safety rule, which file for which tinySA, how to install, and every job step by step with pictures.
+
 The [user guide](docs/USER-GUIDE.md) explains every screen and how to install, test and go back.
 
 All screenshots are in [docs/screenshots](docs/screenshots).
