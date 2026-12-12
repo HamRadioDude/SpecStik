@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.5.0-pre"
+#define SS_VERSION "0.6.0-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -94,7 +94,7 @@ enum {
   SC_HOME, SC_TX_POWER, SC_TX_ATTEN, SC_TX_BAND, SC_TX_READY, SC_TX_LIVE,
   SC_BANDS, SC_SCAN, SC_REAL, SC_GEN, SC_HUNT_RANGE, SC_HUNT,
   SC_HEALTH, SC_HC_CAL, SC_HC_TEST, SC_HC_RESET, SC_ULTRA, SC_ABOUT, SC_TX_REPEAT,
-  SC_SETTINGS, SC_MANUAL, SC_MAN_SETUP, SC_KEYPAD, SC_DFU,
+  SC_SETTINGS, SC_MANUAL, SC_MAN_SETUP, SC_KEYPAD, SC_DFU, SC_HELP,
   SC_CALH, SC_FREQCAL, SC_BUSY                           // SpecStik-only firmware (Basic)
 };
 // What a band list was opened for
@@ -112,7 +112,7 @@ static struct {
   uint8_t band, power, atten, phase, iatt;  // TX Check
   uint8_t gmod, glevel, gstep, gon;         // Generator
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
-  uint8_t reset_arm, small, tile, lastv;
+  uint8_t reset_arm, small, tile, lastv, hscr;   // hscr: the screen Help was opened from
   uint8_t minput, matt, mrbw, kt, kn;       // Manual screen and keypad
   int16_t kidx;
   char kb[12];
@@ -337,8 +337,10 @@ static bool ss_btn(int x, int y, int w, int h, const char *label, pixel_t bg, pi
     if (S.live) return false;
     if (i == S.focus) { ss_rfill(x, y, w, h, C_FOCUS); ss_rfill(x + 2, y + 2, w - 4, h - 4, bg); }
     else ss_rfill(x, y, w, h, bg);
-    char l2[24];                                         // "line 1\nline 2"
+    char l2[24];                                         // "line 1\nline 2", or a list row "Name\tvalue"
     const char *nl = strchr(label, '\n');
+    const char *tab = strchr(label, '\t');
+    if (tab) nl = tab;
     int n1 = nl ? nl - label : (int)strlen(label), lines = nl ? 2 : 1;
     if (n1 > (int)sizeof l2 - 1) n1 = sizeof l2 - 1;
     memcpy(l2, label, n1); l2[n1] = 0;
@@ -352,6 +354,11 @@ static bool ss_btn(int x, int y, int w, int h, const char *label, pixel_t bg, pi
       ss_icon(x + w / 2 - ih / 2, y0, S.tile - 1, sc, C_ACCENT);
       ss_text(x + w / 2, y0 + ih + S_PAD, 1, T_BIG, fg, bg, l2);
       if (nl) ss_text(x + w / 2, y0 + ih + 2 * S_PAD + ss_font_h(T_BIG), 1, s2, c2, bg, nl + 1);
+      return false;
+    }
+    if (tab) {                                           // list row: name on the left, its value on the right
+      ss_text(x + 2 * S_PAD, y + (h - ss_font_h(T_BIG)) / 2, 0, T_BIG, fg, bg, l2);
+      ss_text(x + w - 2 * S_PAD, y + (h - ss_font_h(T_SMALL)) / 2, 2, T_SMALL, C_MUTED, bg, tab + 1);
       return false;
     }
     int size = S.small ? T_SMALL : T_BIG;
@@ -410,6 +417,10 @@ static void ss_title(const char *t, const char *right) {
     b[n] = '%'; b[n + 1] = 0;
     x -= ss_text(x - 4, ty, 2, T_SMALL, C_MUTED, C_BG, b) + 12;
   }
+  // Level calibration: always said when it is missing; "Cal OK" when there is room for it
+  if (!config.input_is_calibrated) x -= ss_text(x, ty, 2, T_SMALL, C_BAD, C_BG, "No cal") + 8;
+  else if (SW > 400 || !right) x -= ss_text(x, ty, 2, T_SMALL, C_GOOD, C_BG, "Cal OK") + 8;
+  if (S.scr != SC_HELP) x -= ss_text(x, ty, 2, T_SMALL, C_BG, C_ACCENT, " ? ") + 8;   // tap the top bar: Help
   if (right) ss_text(x, ty, 2, T_SMALL, C_MUTED, C_BG, right);
 }
 // A line of static text (draw pass only, not on live redraws)
@@ -911,8 +922,11 @@ static void scr_tx_live(void) {
     ss_text(SW / 2, by + (bh - ss_font_h(T_BIG)) / 2, 1, T_BIG, fg, bg, t);
     S.lastv = state;
   }
-  ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, S.ffund >= 225000000 ? "No fixed US limit above 225 MHz." :
-           worst >= HV_CHECK ? "Add 10 dB of pads and measure again to be sure." : "US FCC 97.307 limits. Check local rules.");
+  if (worst >= HV_CHECK && !pend)                        // what to do next, on a marked line
+    ss_textf(S_PAD, y, 0, T_SMALL, C_TEXT, C_KEY, cw, worst == HV_FAIL ? " Next: add 10 dB, check again. Still FAIL? Fit a filter." :
+                                                                           " Next: add 10 dB of attenuation and check again.");
+  else
+    ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, S.ffund >= 225000000 ? "No fixed US limit above 225 MHz." : "US FCC 97.307 limits. Check local rules.");
   S.live = true;
 }
 
@@ -1263,41 +1277,76 @@ static void ss_handoff(uint8_t mode) {                   // run a stock routine,
 }
 #endif
 
-// SETTINGS: everything about the tinySA itself in one place
-static const char *ss_theme_label(int i) { static const char *const t[] = {"Theme\nDay", "Theme\nDark", "Theme\nBlue", "Theme\nCB safe"}; return t[i]; }
-#ifdef TINYSA4                                           // the Basic has no tone and no brightness control
-static const char *ss_set_label(int i) {
-  static const char *const t[] = {"Sound: off", "Sound: on", "Dimmer", "Brighter"};
-  return i ? t[i + 1] : t[(SS_CFG[3] & SSF_SOUND) != 0];
-}
-#define SS_SET_ROWS 3
+// SETTINGS: everything about the tinySA itself in one place, as a list of rows
+// with the current value on the right, the way DipStick's menus work
+#ifdef TINYSA4
+#define SS_SET_N 6                                       // Theme, Brightness, Sound, Calibrate, Update, Factory reset
 #else
-#define SS_SET_ROWS 2
+#define SS_SET_N 4                                       // the Basic has no brightness control and no tone
 #endif
-static const char *ss_act_label(int i) { static const char *const t[] = {"Calibrate", "Update", "Factory\nreset"}; return t[i]; }
+static int ss_set_item(int i) { return (SS_SET_N == 4 && i) ? i + 2 : i; }
+static const char *ss_set_row(int i) {
+  static const char *const name[] = {"Theme", "Brightness", "Sound", "Calibrate", "Update firmware", "Factory reset"};
+  static const char *const th[] = {"Day", "Dark", "Blue", "CB safe"};
+  static char b[40];
+  const char *v = "";
+#ifdef TINYSA4
+  char n[8];
+#endif
+  switch (i = ss_set_item(i)) {
+  case 0: v = th[SS_THEME]; break;
+#ifdef TINYSA4
+  case 1: { int k = plot_printf(n, sizeof n - 1, "%d", config._brightness); n[k] = '%'; n[k + 1] = 0; v = n; break; }
+  case 2: v = (SS_CFG[3] & SSF_SOUND) ? "On" : "Off"; break;
+#endif
+  case 3: v = config.input_is_calibrated ? "OK" : "Not done"; break;
+  case 4: v = SS_VERSION; break;
+  }
+  plot_printf(b, sizeof b, "%s\t%s", name[i], v);
+  return b;
+}
 static void scr_settings(void) {
   ss_title("Settings", NULL);
-  int y = S_TOP, rh = (S_KEYS_Y - S_TOP) / SS_SET_ROWS;
-  S.small = 1;
-  int i = ss_grid(4, 4, y, y + rh, ss_theme_label, SS_THEME);
-  if (i >= 0) { SS_CFG[3] = (SS_CFG[3] & ~6) | (i << 1); TH = ss_themes[i]; }
+  int i = ss_grid(SS_SET_N, 1, S_TOP, S_KEYS_Y, ss_set_row, -1);
+  if (i >= 0) switch (ss_set_item(i)) {
+  case 0: i = (SS_THEME + 1) & 3; SS_CFG[3] = (SS_CFG[3] & ~6) | (i << 1); TH = ss_themes[i]; break;
 #ifdef TINYSA4
-  y += rh;
-  i = ss_grid(3, 3, y, y + rh, ss_set_label, -1);
-  if (i == 0) SS_CFG[3] ^= SSF_SOUND;                    // the tone of Find noise
-  if (i > 0) {                                           // the screen itself shows the result
-    int v = config._brightness + (i == 1 ? -10 : 10);
-    config._brightness = v < 10 ? 10 : v > 100 ? 100 : v;
+  case 1:                                                // 20, 40 ... 100 %, then round again
+    config._brightness = config._brightness >= 100 ? 20 : (config._brightness / 20 + 1) * 20;
     lcd_setBrightness(config._brightness);
-  }
+    break;
+  case 2: SS_CFG[3] ^= SSF_SOUND; break;
 #endif
-  S.small = 0;
-  y += rh;
-  i = ss_grid(3, 3, y, y + rh, ss_act_label, -1);
-  if (i == 0) { ss_go(SC_HEALTH); return; }
-  if (i == 1) { ss_go(SC_DFU); return; }
-  if (i == 2) { S.reset_arm = 0; ss_go(SC_HC_RESET); return; }
+  case 3: ss_go(SC_HEALTH); return;
+  case 4: ss_go(SC_DFU); return;
+  case 5: S.reset_arm = 0; ss_go(SC_HC_RESET); return;
+  }
   if (ss_back()) { config_save(); ss_go(SC_HOME); }      // one save for whatever was changed
+}
+
+// HELP: one short page for the screen it was opened from (tap the top bar)
+static void scr_help(void) {
+  const char *t;
+  ss_title("Help", NULL);
+  switch (S.hscr) {
+  case SC_TX_POWER: case SC_TX_ATTEN: case SC_TX_BAND: case SC_TX_READY: case SC_TX_LIVE: case SC_TX_REPEAT:
+    t = "Is my transmitter clean? Shows your power in watts, and its harmonics: weaker copies of your signal at multiples of its frequency.\n"
+        "PASS: inside the limit. CHECK: misses by 3 dB or less. FAIL: over the limit.\nNever connect a radio straight to the tinySA."; break;
+  case SC_BANDS: case SC_SCAN: case SC_MANUAL: case SC_MAN_SETUP:
+    t = "Left to right is frequency, up is stronger. Tap a signal to mark it. Peak marks the strongest one."; break;
+  case SC_REAL:
+    t = "Tests whether the marked signal really comes in through the jack, or is made inside the tinySA."; break;
+  case SC_GEN:
+    t = "A test signal for a receiver, set in S-units. Connect with a cable. Never transmit into the tinySA."; break;
+  case SC_HUNT_RANGE: case SC_HUNT:
+    t = "Put an antenna on and walk around. The number rises as you get closer to the noise."; break;
+  case SC_HOME:
+    t = "Tap a job. Back is at the bottom left of every screen. A long press on the jog switch also goes back."; break;
+  default:
+    t = "Tap a row to change it. Level Cal makes the readings exact. Self Test checks that the tinySA works."; break;
+  }
+  ss_para(S_TOP, T_BIG, C_TEXT, t);
+  if (ss_back()) { S.scr = S.hscr; S.dirty = true; S.live = false; }   // not ss_go(): the marker stays
 }
 
 static void scr_health(void) {
@@ -1624,6 +1673,7 @@ static void ss_screen(void) {
   case SC_ABOUT:      scr_about(); break;
   case SC_TX_REPEAT:  scr_tx_repeat(); break;
   case SC_SETTINGS:   scr_settings(); break;
+  case SC_HELP:       scr_help(); break;
   case SC_MANUAL:     scr_manual(); break;
   case SC_MAN_SETUP:  scr_man_setup(); break;
   case SC_KEYPAD:     scr_keypad(); break;
@@ -1650,6 +1700,10 @@ static void ss_render(void) {
 }
 
 static void ss_hit(int x, int y) {
+  if (y >= 0 && y < S_BAR && S.scr != SC_HELP && S.scr != SC_BUSY && S.scr != SC_KEYPAD) {   // top bar: Help
+    S.hscr = S.scr; S.scr = SC_HELP; S.focus = 0; S.dirty = true;
+    return;
+  }
   S.hx = x; S.hy = y;
   S.pass = P_HIT;
   ss_screen();

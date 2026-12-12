@@ -8,10 +8,5 @@ typedef struct { uint16_t off; uint8_t w, h; int8_t xo, yo; uint8_t adv; } dt_gl
 typedef struct { const dt_glyph_t *g; const uint8_t *bits; uint8_t first, last, height, ascent, rle; } dt_font_t;
 
 extern const dt_font_t dt_font_huge;   // 700 70px, line 88
-extern const dt_font_t dt_font_title;   // 700 28px, line 36
 extern const dt_font_t dt_font_big;   // 700 20px, line 25
 extern const dt_font_t dt_font_body;   // 400 13px, line 17
-extern const dt_font_t dt_font_bodyb;   // 700 13px, line 17
-extern const dt_font_t dt_font_small;   // 400 11px, line 15
-extern const dt_font_t dt_font_star16;   // 700 16px, line 21
-extern const dt_font_t dt_font_star24;   // 700 24px, line 30

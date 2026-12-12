@@ -32,12 +32,13 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 | **Scan a band** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
 | **Test a receiver** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
 | **Find noise** (RFI hunt) | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. |
-| **Settings** | Colour theme, brightness and sound (Ultra), **Calibrate** (guided Level Cal, Self Test, Touch Cal), **Update** and **Factory reset** (for when the trace is a flat line). |
+| **Settings** | A list with the current value beside each row: colour theme, brightness and sound (Ultra), **Calibrate** (guided Level Cal, Self Test, Touch Cal), **Update firmware** and **Factory reset** (for when the trace is a flat line). |
+| **Help** | Tap the top bar of any screen (the **?**) for a short page about that screen. |
 | **Manual** | A range of your own: type a start and stop frequency, set attenuation and RBW. Also reached from **Custom** in the Scan a band list. |
 | **Expert** | The normal tinySA screens and menus. To come back, choose **SPECSTIK** at the top of the main menu. |
 | **About** | Version, credits, and QR codes for Buy Me a Coffee and the Dude Tested YouTube channel. |
 
-There are four colour themes, chosen in Settings: **Day** (white with blue, the default), **Dark** (black with yellow), **Blue**, and **CB safe**, a colour-blind safe set that uses blue, yellow and magenta for PASS, CHECK and FAIL instead of green and red. Day, Dark and CB safe follow DipStick's colours. The battery level is shown at the top right of every screen; the percentage is a rough figure worked out from the battery voltage.
+There are four colour themes, chosen in Settings: **Day** (white with blue, the default), **Dark** (black with yellow), **Blue**, and **CB safe**, a colour-blind safe set that uses blue, yellow and magenta for PASS, CHECK and FAIL instead of green and red. Day, Dark and CB safe follow DipStick's colours. The top bar of every screen shows the battery level (a rough percentage worked out from the battery voltage) and whether Level Cal has been done: **Cal OK**, or **No cal** in red.
 
 | Day | Dark | Blue |
 |---|---|---|
@@ -116,7 +117,7 @@ What is not on the Basic's screen: the waterfall, extra traces, presets, the spe
 |---|---|---|---|
 | ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/18-manual.png) | ![](docs/screenshots/basic/13-settings.png) |
 
-**New here? Read the [user manual](docs/SpecStik-User-Manual.pdf)** (PDF, 19 pages): the one safety rule, which file for which tinySA, how to install, and every job step by step with pictures.
+**New here? Read the [user manual](docs/SpecStik-User-Manual.pdf)** (PDF, 20 pages): the one safety rule, which file for which tinySA, how to install, and every job step by step with pictures.
 
 The [user guide](docs/USER-GUIDE.md) explains every screen and how to install, test and go back.
 

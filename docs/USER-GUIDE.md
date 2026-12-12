@@ -71,6 +71,8 @@ Flash a stock tinySA `.bin` exactly the same way you installed SpecStik. Stock f
 - Tap a button, or use the jog switch: up and down move between buttons, a press selects.
 - **Back** is at the bottom left of every screen. A long press on the jog switch also goes back.
 - **Themes:** Settings has four: Day (white with blue), Dark, Blue and CB safe (colour-blind safe: blue, yellow and magenta instead of green and red). Your choice is remembered.
+- **Help:** tap the top bar of any screen (the **?**) for a short page about that screen. **Back** returns to where you were.
+- **Calibration status:** the top bar says **Cal OK** when Level Cal has been done, and **No cal** in red when it has not. On the Basic, Cal OK is left out where the bar is full.
 - **Battery:** the level is shown at the top right of every screen. The percentage is a rough figure worked out from the battery voltage, and it reads high while the tinySA is charging.
 
 ## The screens
@@ -88,6 +90,7 @@ What you see:
 - **One answer across the top:** YOUR RADIO LOOKS CLEAN, CLOSE TO THE LIMIT or HARMONICS TOO STRONG.
 - **Watts** in big digits.
 - **Each harmonic** (2nd to 5th) with PASS, CHECK or FAIL. CHECK means it misses the limit by 3 dB or less: add 10 dB of attenuation and measure again before blaming the radio.
+- **A "Next:" line** under a CHECK or FAIL that says what to do. The reading is live, so it updates by itself while the radio is keyed.
 - **A red screen** saying STOP TRANSMITTING means too much power is reaching the tinySA. Unkey at once and add attenuation.
 
 The limits are the US FCC 97.307 rules. Above 225 MHz the US has no fixed number, so only the values are shown. Check your own country's rules.
@@ -135,13 +138,13 @@ On the Ultra the range stops at the top of the normal range unless Ultra mode is
 
 ### Settings
 
-Everything about the tinySA itself.
+Everything about the tinySA itself, as a list. Each row shows its current value on the right; tap a row to change it or open it.
 
-- **Theme:** Day, Dark, Blue or CB safe.
-- **Sound (Ultra):** the tone used by Find noise.
-- **Dimmer / Brighter (Ultra):** screen brightness.
-- **Calibrate:** opens the calibration screens below.
-- **Update:** starts update mode (DFU) for loading firmware over USB. On the Ultra you can also update from the SD card through Expert.
+- **Theme:** each tap moves to the next one: Day, Dark, Blue, CB safe.
+- **Brightness (Ultra):** each tap is 20% brighter, and after 100% it starts again at 20%.
+- **Sound (Ultra):** the tone used by Find noise, on or off.
+- **Calibrate:** shows OK or Not done, and opens the calibration screens below.
+- **Update firmware:** shows the installed version, and opens update mode (DFU) for loading firmware over USB. On the Ultra you can also update from the SD card through Expert.
 - **Factory reset:** back to factory settings, for when the trace is a flat line or the tinySA ignores changes. It erases all settings and your level calibration, so run Level Cal afterwards.
 
 Changes are saved when you leave the screen with **Back**.

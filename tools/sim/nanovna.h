@@ -62,7 +62,7 @@ extern bool dirty;
 extern uint8_t in_selftest;
 typedef struct { uint8_t mute; int test, test_argument; } setting_t;
 extern setting_t setting;
-typedef struct { uint32_t dummy; int8_t ultra; uint8_t _brightness; } config_t;
+typedef struct { uint32_t dummy; int8_t ultra; uint8_t _brightness, input_is_calibrated; } config_t;
 extern config_t config;
 freq_t getFrequency(uint16_t i);
 void reset_settings(int m);

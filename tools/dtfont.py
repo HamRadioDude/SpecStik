@@ -139,8 +139,20 @@ FONTS_BASIC = [
     ('dt_font_body', 400, 11, ASCII, False),
 ]
 
+# SpecStik, tinySA Ultra (480x320): only the three fonts SpecStik draws with, and in
+# the big font only the characters its screens use, to save flash.
+#   python3 tools/dtfont.py ultra   -> dt_fonts.c, dt_fonts.h
+_BIG_DROP = '#$&*;=@[\\]^`{|}~'
+FONTS_ULTRA = [
+    ('dt_font_huge', 700, 70, ' -.0123456789', True),
+    ('dt_font_big',  700, 20, ''.join(c for c in ASCII if c not in _BIG_DROP), False),
+    ('dt_font_body', 400, 13, ASCII, False),
+]
+
 if __name__ == '__main__':
-    if len(sys.argv) > 1 and sys.argv[1] == 'basic':
+    if len(sys.argv) > 1 and sys.argv[1] == 'ultra':
+        emit([render_font(*f) for f in FONTS_ULTRA], 'dt_fonts.c', 'dt_fonts.h')
+    elif len(sys.argv) > 1 and sys.argv[1] == 'basic':
         emit([render_font(*f) for f in FONTS_BASIC], 'dt_fonts_basic.c', os.devnull)
     else:
         out = sys.argv[1] if len(sys.argv) > 1 else '.'
