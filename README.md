@@ -32,11 +32,12 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 | **Scan a band** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
 | **Test a receiver** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. |
 | **Find noise** (RFI hunt) | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. |
-| **Fix / calibrate** (Health check) | Guided Level Cal, Self Test, Touch Cal, and "Fix my tinySA" (factory reset, for when the trace is a flat line). |
+| **Settings** | Colour theme, brightness and sound (Ultra), **Calibrate** (guided Level Cal, Self Test, Touch Cal), **Update** and **Factory reset** (for when the trace is a flat line). |
+| **Manual** | A range of your own: type a start and stop frequency, set attenuation and RBW. Also reached from **Custom** in the Scan a band list. |
 | **Expert** | The normal tinySA screens and menus. To come back, choose **SPECSTIK** at the top of the main menu. |
-| **About** | Credits, QR codes for Buy Me a Coffee and the Dude Tested YouTube channel, and the colour theme. |
+| **About** | Version, credits, and QR codes for Buy Me a Coffee and the Dude Tested YouTube channel. |
 
-There are three colour themes, switched with the Theme button on the About screen: **Day** (white with blue, the default), **Dark** (black with yellow) and **Blue**. Day and Dark use DipStick's colours.
+There are four colour themes, chosen in Settings: **Day** (white with blue, the default), **Dark** (black with yellow), **Blue**, and **CB safe**, a colour-blind safe set that uses blue, yellow and magenta for PASS, CHECK and FAIL instead of green and red. Day, Dark and CB safe follow DipStick's colours. The battery level is shown at the top right of every screen; the percentage is a rough figure worked out from the battery voltage.
 
 | Day | Dark | Blue |
 |---|---|---|
@@ -95,7 +96,7 @@ How **Is it real?** decides:
 |---|---|---|
 | Memory for programs (flash) | 240 KB, about 35 KB free with the stock firmware | 116 KB, about 6 KB free with the stock firmware |
 | How SpecStik fits | **Added on top.** Every stock screen, menu and feature is still there under **Expert**. | **SpecStik takes over the screen**, the way DipStick does on the NanoVNA. There is no room for both. |
-| What you get | All SpecStik screens, plus the complete stock firmware | All SpecStik screens, a **Manual** screen (start, stop, jack, attenuation, RBW, marker) and a **Settings & calibration** screen. The stock menus are not included. |
+| What you get | All SpecStik screens, plus the complete stock firmware | All SpecStik screens, **Manual** with the HIGH jack as well, and extra calibration screens (Level Cal for the HIGH jack, Touch Test, Frequency cal). The stock menus are not included. |
 | PC control over USB | Unchanged | Unchanged |
 | Going back to stock | Flash a stock `.bin` | Flash a stock `.bin` |
 
@@ -105,15 +106,15 @@ On the Basic the chip is nearly full before SpecStik is added. The first Basic b
 
 - The stock screens and menus are not in the build. That frees about 27 KB of flash and 1.6 KB of RAM.
 - Everything else from the stock firmware is in, built with the stock compiler settings: the measuring code, the USB commands for PC control, and the features the first builds had dropped.
-- The jobs the stock menus did have their own SpecStik screens: **Manual** for setting the analyzer by hand, and **Settings & calibration** for Level Cal (both jacks), Self Test, Touch Cal and Touch Test, Frequency cal, update mode (DFU) and factory reset.
+- The jobs the stock menus did have their own SpecStik screens: **Manual** for setting the analyzer by hand, and **Settings** for Level Cal (both jacks), Self Test, Touch Cal and Touch Test, Frequency cal, update mode (DFU) and factory reset.
 - The Basic now uses the same DipStick font as the Ultra.
 - The sweep thread has more stack than in the stock firmware (1024 bytes instead of 768), and SpecStik's deepest drawing uses less of it than the stock screens did.
 
 What is not on the Basic's screen: the waterfall, extra traces, presets, the special measurement modes and the deep expert tuning (correction curves, IF frequency, scan speed and the like). Those remain reachable from a PC over USB where the stock firmware offers a command for them. If you need them on the screen, the stock firmware is one flash away, and you can switch back and forth as often as you like.
 
-| Home | Check my radio | Manual | Settings & calibration |
+| Home | Check my radio | Manual | Settings |
 |---|---|---|---|
-| ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/18-manual.png) | ![](docs/screenshots/basic/13-health.png) |
+| ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/18-manual.png) | ![](docs/screenshots/basic/13-settings.png) |
 
 The [user guide](docs/USER-GUIDE.md) explains every screen and how to install, test and go back.
 

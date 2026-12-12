@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.4.1-pre"
+#define SS_VERSION "0.5.0-pre"
 #endif
 
 //------------------------------------------------------------------------------
@@ -56,17 +56,19 @@
 #define S_TOP    (S_BAR + S_PAD)
 
 // Colours (stock RGB565 macro: already in LCD byte order)
-// Themes: DipStick's DAY and DT colours, and a blue one
+// Themes: DipStick's DAY and DT colours, a blue one, and a colour-blind safe one after
+// DipStick's CB SAFE (blue = good, yellow = check, magenta = bad; no red against green)
 enum { K_BG, K_TEXT, K_MUTED, K_LINE, K_ACCENT, K_GOOD, K_WARN, K_BAD, K_KEY, K_TRACE, K_FOCUS, K_N };
-static const pixel_t ss_themes[3][K_N] = {
+static const pixel_t ss_themes[4][K_N] = {
   { RGB565(255,255,255), RGB565(26,26,26),    RGB565(94,94,94),    RGB565(214,210,198), RGB565(20,70,184),  RGB565(11,122,59),
     RGB565(184,80,0),    RGB565(200,40,40),   RGB565(236,232,220), RGB565(130,165,235), RGB565(255,140,0) },
   { RGB565(0,0,0),       RGB565(255,255,255), RGB565(160,160,160), RGB565(60,60,60),    RGB565(255,208,0),  RGB565(46,224,127),
     RGB565(255,158,27),  RGB565(255,50,50),   RGB565(38,38,44),    RGB565(0,200,255),   RGB565(0,160,255) },
   { RGB565(9,20,36),     RGB565(240,246,255), RGB565(140,160,190), RGB565(40,64,100),   RGB565(60,190,255), RGB565(120,240,190),
     RGB565(255,180,80),  RGB565(255,110,110), RGB565(26,46,76),    RGB565(0,140,210),   RGB565(255,255,255) },
+  { RGB565(0,0,0),       RGB565(255,255,255), RGB565(140,148,158), RGB565(86,96,108),   RGB565(255,158,27), RGB565(77,163,255),
+    RGB565(240,228,66),  RGB565(240,110,200), RGB565(35,42,51),    RGB565(44,92,140),   RGB565(255,255,255) },
 };
-static const char *const ss_theme_names[3] = {"Theme: Day", "Theme: Dark", "Theme: Blue"};
 static const pixel_t *TH = ss_themes[0];
 #define C_BG     TH[K_BG]
 #define C_TEXT   TH[K_TEXT]
@@ -92,7 +94,8 @@ enum {
   SC_HOME, SC_TX_POWER, SC_TX_ATTEN, SC_TX_BAND, SC_TX_READY, SC_TX_LIVE,
   SC_BANDS, SC_SCAN, SC_REAL, SC_GEN, SC_HUNT_RANGE, SC_HUNT,
   SC_HEALTH, SC_HC_CAL, SC_HC_TEST, SC_HC_RESET, SC_ULTRA, SC_ABOUT, SC_TX_REPEAT,
-  SC_MANUAL, SC_MAN_SETUP, SC_KEYPAD, SC_CALH, SC_FREQCAL, SC_DFU, SC_BUSY     // SpecStik-only firmware (Basic)
+  SC_SETTINGS, SC_MANUAL, SC_MAN_SETUP, SC_KEYPAD, SC_DFU,
+  SC_CALH, SC_FREQCAL, SC_BUSY                           // SpecStik-only firmware (Basic)
 };
 // What a band list was opened for
 enum { BF_TX, BF_SCAN, BF_REAL, BF_GEN };
@@ -110,7 +113,7 @@ static struct {
   uint8_t gmod, glevel, gstep, gon;         // Generator
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
   uint8_t reset_arm, small, tile, lastv;
-  uint8_t minput, matt, mrbw, kt, kn;       // Manual screen and keypad (SpecStik-only firmware)
+  uint8_t minput, matt, mrbw, kt, kn;       // Manual screen and keypad
   int16_t kidx;
   char kb[12];
   freq_t mf0, mf1;
@@ -348,7 +351,7 @@ static bool ss_btn(int x, int y, int w, int h, const char *label, pixel_t bg, pi
       int ih = 16 * sc, y0 = y + (h - ih - 2 * S_PAD - ss_font_h(T_BIG) - ss_font_h(s2)) / 2;
       ss_icon(x + w / 2 - ih / 2, y0, S.tile - 1, sc, C_ACCENT);
       ss_text(x + w / 2, y0 + ih + S_PAD, 1, T_BIG, fg, bg, l2);
-      ss_text(x + w / 2, y0 + ih + 2 * S_PAD + ss_font_h(T_BIG), 1, s2, c2, bg, nl + 1);
+      if (nl) ss_text(x + w / 2, y0 + ih + 2 * S_PAD + ss_font_h(T_BIG), 1, s2, c2, bg, nl + 1);
       return false;
     }
     int size = S.small ? T_SMALL : T_BIG;
@@ -391,7 +394,23 @@ static void ss_title(const char *t, const char *right) {
   ss_fill(0, 0, SW, S_BAR - 2, C_BG);
   ss_fill(0, S_BAR - 2, SW, 2, C_ACCENT);
   ss_text(S_PAD, (S_BAR - 2 - ss_font_h(size)) / 2, 0, size, C_TEXT, C_BG, t);
-  if (right) ss_text(SW - S_PAD, (S_BAR - 2 - ss_font_h(T_SMALL)) / 2, 2, T_SMALL, C_MUTED, C_BG, right);
+  int x = SW - S_PAD, ty = (S_BAR - 2 - ss_font_h(T_SMALL)) / 2;
+  int v = adc_vbat_read();                               // battery: a rough percentage from its voltage
+  if (v > 0) {
+    char b[8];
+    int pc = (v - 3300) / 9, by = (S_BAR - 2 - 9) / 2;
+    if (pc < 0) pc = 0;
+    if (pc > 100) pc = 100;
+    pixel_t c = pc < 15 ? C_BAD : C_MUTED;
+    x -= 20;
+    ss_fill(x, by, 18, 9, c); ss_fill(x + 18, by + 3, 2, 3, c);
+    ss_fill(x + 1, by + 1, 16, 7, C_BG);
+    ss_fill(x + 2, by + 2, pc * 14 / 100, 5, c);
+    int n = plot_printf(b, sizeof b - 1, "%d", pc);
+    b[n] = '%'; b[n + 1] = 0;
+    x -= ss_text(x - 4, ty, 2, T_SMALL, C_MUTED, C_BG, b) + 12;
+  }
+  if (right) ss_text(x, ty, 2, T_SMALL, C_MUTED, C_BG, right);
 }
 // A line of static text (draw pass only, not on live redraws)
 static void ss_line(int x, int y, int align, int size, pixel_t c, const char *s) {
@@ -533,7 +552,7 @@ static float ss_plot_top(float peak) {
 //------------------------------------------------------------------------------
 // Shared screen parts
 //------------------------------------------------------------------------------
-static const char *ss_band_label(int i) { return ss_bands[i].name; }
+static const char *ss_band_label(int i) { return i < SS_BANDS ? ss_bands[i].name : "Custom"; }
 static const char *ss_power_label(int i) { return ss_powers[i].name; }
 static const char *ss_range_label(int i) { return ss_ranges[i].name; }
 
@@ -562,13 +581,11 @@ static void ss_save(void) { config_save(); }
 //------------------------------------------------------------------------------
 #ifdef TINYSA4
 static const char *const ss_home_items[6] = {"Check my radio\nWatts + harmonics", "Is it real?\nSpot fake signals", "Scan a band\nSee what's on air",
-                                             "Test a receiver\nSignal generator", "Find noise\nHunt down RFI", "Fix / calibrate\nHealth check"};
+                                             "Test a receiver\nSignal generator", "Find noise\nHunt down RFI", "Settings\nTheme, calibrate"};
 #else
-static const char *const ss_home_items[6] = {"Check my\nradio", "Is it\nreal?", "Scan a\nband", "Test a\nreceiver", "Find\nnoise", "Settings\n& cal"};
+static const char *const ss_home_items[6] = {"Check my\nradio", "Is it\nreal?", "Scan a\nband", "Test a\nreceiver", "Find\nnoise", "Settings"};
 #endif
-#ifdef SS_ONLY
 static void ss_man_start(void);
-#endif
 static void scr_home(void) {
   ss_title(SS_NAME, SS_VERSION);
   int i = -1, gw = (SW - S_PAD) / 3, gh = (S_KEYS_Y - S_TOP) / 2;
@@ -590,7 +607,7 @@ static void scr_home(void) {
   case 2: ss_open_band_list(BF_SCAN, SC_HOME); break;
   case 3: ss_open_band_list(BF_GEN, SC_HOME); break;
   case 4: ss_go(SC_HUNT_RANGE); break;
-  case 5: ss_go(SC_HEALTH); break;
+  case 5: ss_go(SC_SETTINGS); break;
   }
 }
 
@@ -607,7 +624,7 @@ static int ss_band_count(void) {
 #endif
     return n;
   }
-  return SS_BANDS;
+  return SS_BANDS + (S.bfor == BF_SCAN);                 // Scan a band: one more, a range of your own
 }
 static void ss_band_chosen(int b);
 static void scr_bands(void) {
@@ -616,7 +633,8 @@ static void scr_bands(void) {
   int n = ss_band_count();
   int i = ss_grid(n, SW > 400 ? 6 : 4, S_TOP, S_KEYS_Y, ss_band_label, (int)SS_CFG[0] - 1);
   if (ss_back()) { ss_go(S.back); return; }
-  if (i >= 0) ss_band_chosen(i);
+  if (i >= SS_BANDS) ss_man_start();
+  else if (i >= 0) ss_band_chosen(i);
 }
 
 static void ss_scan_start(void);
@@ -1183,10 +1201,9 @@ static void scr_hunt(void) {
 // HEALTH CHECK: level cal, self test, touch cal, factory reset
 //------------------------------------------------------------------------------
 #ifdef SS_ONLY
-static const char *const ss_hc_items[] = {"Level Cal\nLOW jack", "Level Cal\nHIGH jack", "Self Test", "Touch Cal", "Touch Test", "Frequency\ncal",
-                                          "Update\n(DFU)", "Factory\nreset"};
+static const char *const ss_hc_items[] = {"Level Cal\nLOW jack", "Level Cal\nHIGH jack", "Self Test", "Touch Cal", "Touch Test", "Frequency\ncal"};
 #else
-static const char *const ss_hc_items[] = {"Level Cal", "Self Test", "Touch Cal", "Fix my tinySA"};
+static const char *const ss_hc_items[] = {"Level Cal", "Self Test", "Touch Cal"};
 #endif
 static const char *ss_hc_label(int i) { return ss_hc_items[i]; }
 
@@ -1246,11 +1263,48 @@ static void ss_handoff(uint8_t mode) {                   // run a stock routine,
 }
 #endif
 
+// SETTINGS: everything about the tinySA itself in one place
+static const char *ss_theme_label(int i) { static const char *const t[] = {"Theme\nDay", "Theme\nDark", "Theme\nBlue", "Theme\nCB safe"}; return t[i]; }
+#ifdef TINYSA4                                           // the Basic has no tone and no brightness control
+static const char *ss_set_label(int i) {
+  static const char *const t[] = {"Sound: off", "Sound: on", "Dimmer", "Brighter"};
+  return i ? t[i + 1] : t[(SS_CFG[3] & SSF_SOUND) != 0];
+}
+#define SS_SET_ROWS 3
+#else
+#define SS_SET_ROWS 2
+#endif
+static const char *ss_act_label(int i) { static const char *const t[] = {"Calibrate", "Update", "Factory\nreset"}; return t[i]; }
+static void scr_settings(void) {
+  ss_title("Settings", NULL);
+  int y = S_TOP, rh = (S_KEYS_Y - S_TOP) / SS_SET_ROWS;
+  S.small = 1;
+  int i = ss_grid(4, 4, y, y + rh, ss_theme_label, SS_THEME);
+  if (i >= 0) { SS_CFG[3] = (SS_CFG[3] & ~6) | (i << 1); TH = ss_themes[i]; }
+#ifdef TINYSA4
+  y += rh;
+  i = ss_grid(3, 3, y, y + rh, ss_set_label, -1);
+  if (i == 0) SS_CFG[3] ^= SSF_SOUND;                    // the tone of Find noise
+  if (i > 0) {                                           // the screen itself shows the result
+    int v = config._brightness + (i == 1 ? -10 : 10);
+    config._brightness = v < 10 ? 10 : v > 100 ? 100 : v;
+    lcd_setBrightness(config._brightness);
+  }
+#endif
+  S.small = 0;
+  y += rh;
+  i = ss_grid(3, 3, y, y + rh, ss_act_label, -1);
+  if (i == 0) { ss_go(SC_HEALTH); return; }
+  if (i == 1) { ss_go(SC_DFU); return; }
+  if (i == 2) { S.reset_arm = 0; ss_go(SC_HC_RESET); return; }
+  if (ss_back()) { config_save(); ss_go(SC_HOME); }      // one save for whatever was changed
+}
+
 static void scr_health(void) {
+  ss_title("Calibrate", NULL);
 #ifdef SS_ONLY
-  ss_title("Settings & calibration", NULL);
-  int i = ss_grid(8, 3, S_TOP, S_KEYS_Y, ss_hc_label, -1);
-  if (ss_back()) { ss_go(SC_HOME); return; }
+  int i = ss_grid(6, 3, S_TOP, S_KEYS_Y, ss_hc_label, -1);
+  if (ss_back()) { ss_go(SC_SETTINGS); return; }
   switch (i) {
   case 0: ss_go(SC_HC_CAL); break;
   case 1: ss_sa((freq_t)HIGH_MIN_FREQ_MHZ * 1000000, (freq_t)HIGH_MAX_FREQ_MHZ * 1000000, false); ss_go(SC_CALH); break;
@@ -1258,18 +1312,14 @@ static void scr_health(void) {
   case 3: touch_cal_exec(); ss_go(SC_HEALTH); break;
   case 4: touch_draw_test(); ss_go(SC_HEALTH); break;
   case 5: set_refer_output(2); ss_go(SC_FREQCAL); break;         // 10 MHz on the calibration output
-  case 6: ss_go(SC_DFU); break;
-  case 7: S.reset_arm = 0; ss_go(SC_HC_RESET); break;
   }
 #else
-  ss_title("Fix / calibrate", NULL);
-  int i = ss_grid(4, 2, S_TOP, S_KEYS_Y, ss_hc_label, -1);
-  if (ss_back()) { ss_go(SC_HOME); return; }
+  int i = ss_grid(3, 3, S_TOP, S_KEYS_Y, ss_hc_label, -1);
+  if (ss_back()) { ss_go(SC_SETTINGS); return; }
   switch (i) {
   case 0: ss_go(SC_HC_CAL); break;
   case 1: ss_go(SC_HC_TEST); break;
   case 2: touch_cal_exec(); ss_go(SC_HEALTH); break;
-  case 3: S.reset_arm = 0; ss_go(SC_HC_RESET); break;
   }
 #endif
 }
@@ -1286,7 +1336,7 @@ static void scr_hc_reset(void) {
   int y = ss_para(S_TOP, T_BIG, C_ACCENT, "Back to factory settings");
   y = ss_para(y, T_SMALL, C_TEXT, "Use this when the trace is a flat line or\nthe tinySA ignores changes.");
   ss_para(y, T_SMALL, C_WARN, "Erases all settings, presets and your level\ncalibration. Run Level Cal afterwards.\nThe tinySA restarts.");
-  if (ss_back()) { ss_go(SC_HEALTH); return; }
+  if (ss_back()) { ss_go(SC_SETTINGS); return; }
   ss_key(1, NULL);
   if (ss_key(2, S.reset_arm ? "Cancel" : NULL)) { S.reset_arm = 0; return; }
   if (ss_key(3, S.reset_arm ? "YES, erase" : "Reset...")) {
@@ -1297,21 +1347,27 @@ static void scr_hc_reset(void) {
 }
 
 
-#ifdef SS_ONLY
 //------------------------------------------------------------------------------
-// SpecStik-only firmware (tinySA Basic). The stock screens are not in this build, so
-// the jobs they did have their own screens here: Manual (set the analyzer by hand),
-// a number keypad, the HIGH jack level calibration, frequency calibration and DFU.
+// MANUAL: a range of your own, set by hand, with a number keypad. On the Basic it
+// also stands in for the stock screens that are not in that build.
 //------------------------------------------------------------------------------
 enum { KT_START, KT_STOP, KT_LEVEL, KT_10MHZ };
 static const uint16_t ss_rbws[] = {0, 30, 100, 300, 1000, 3000, 6000};      // set_RBW() units: kHz x 10, 0 = auto
-#define SS_LOW_MIN   100000
+#ifdef SS_ONLY
 #define SS_HIGH_MIN  ((freq_t)HIGH_MIN_FREQ_MHZ * 1000000)
 #define SS_HIGH_MAX  ((freq_t)HIGH_MAX_FREQ_MHZ * 1000000)
+#define SS_MAN_LO    (S.minput ? SS_HIGH_MIN : 0)
+#define SS_MAN_HI    (S.minput ? SS_HIGH_MAX : DEFAULT_MAX_FREQ)
+#define SS_MAN_MHZ   4000
+#else
+#define SS_MAN_LO    0
+#define SS_MAN_HI    (config.ultra ? ULTRA_MAX_FREQ : NORMAL_MAX_FREQ)      // above the normal range only in Ultra mode
+#define SS_MAN_MHZ   9999
+#endif
 
 static void ss_man_range(void) {                         // the whole range of the chosen jack
-  S.mf0 = S.minput ? SS_HIGH_MIN : SS_LOW_MIN;
-  S.mf1 = S.minput ? SS_HIGH_MAX : DEFAULT_MAX_FREQ;
+  S.mf0 = SS_MAN_LO ? SS_MAN_LO : 100000;
+  S.mf1 = SS_MAN_HI;
 }
 static void ss_man_apply(void) {
   reset_settings(S.minput ? M_HIGH : M_LOW);
@@ -1350,24 +1406,33 @@ static void scr_manual(void) {
   ss_scan_body();
 }
 
+#ifdef SS_ONLY
 static const char *ss_in_label(int i)  { static const char *const t[] = {"LOW jack\n0.1 - 350 MHz", "HIGH jack\n240 - 959 MHz"}; return t[i]; }
+#define SS_MAN_ROWS 4
+#else
+#define SS_MAN_ROWS 3
+#endif
 static const char *ss_att_label(int i) { static const char *const t[] = {"Atten\nauto", "0 dB", "10 dB", "20 dB", "30 dB"}; return t[i]; }
 static const char *ss_rbw_label(int i) { static const char *const t[] = {"RBW\nauto", "3k", "10k", "30k", "100k", "300k", "600k"}; return t[i]; }
 static void scr_man_setup(void) {
   char b[40];
   ss_title("Manual: setup", NULL);
-  int y = S_TOP, rh = (S_KEYS_Y - S_TOP) / 4, hw = (SW - S_PAD) / 2;
+  int y = S_TOP, rh = (S_KEYS_Y - S_TOP) / SS_MAN_ROWS, hw = (SW - S_PAD) / 2;
   memcpy(b, "Start\n", 6); ss_fmt_mhz(b + 6, sizeof b - 6, S.mf0);
   if (ss_btn(S_PAD, y, hw - S_PAD, rh - S_PAD, b, C_KEY, C_TEXT)) { ss_keypad(KT_START); return; }
   memcpy(b, "Stop\n", 5); ss_fmt_mhz(b + 5, sizeof b - 5, S.mf1);
   if (ss_btn(S_PAD + hw, y, hw - S_PAD, rh - S_PAD, b, C_KEY, C_TEXT)) { ss_keypad(KT_STOP); return; }
   y += rh;
   S.small = 1;
-  int i = ss_grid(2, 2, y, y + rh, ss_in_label, S.minput);
+  int i;
+#ifdef SS_ONLY
+  i = ss_grid(2, 2, y, y + rh, ss_in_label, S.minput);
   if (i >= 0 && i != S.minput) { S.minput = i; ss_man_range(); }
   y += rh;
-  if (!S.minput) { i = ss_grid(5, 5, y, y + rh, ss_att_label, S.matt); if (i >= 0) S.matt = i; }
-  else ss_line(S_PAD, y + S_PAD, 0, T_SMALL, C_MUTED, "The HIGH jack has no attenuator.");
+  if (S.minput) ss_line(S_PAD, y + S_PAD, 0, T_SMALL, C_MUTED, "The HIGH jack has no attenuator.");
+  else
+#endif
+  { i = ss_grid(5, 5, y, y + rh, ss_att_label, S.matt); if (i >= 0) S.matt = i; }
   y += rh;
   i = ss_grid(7, 7, y, y + rh, ss_rbw_label, S.mrbw);
   if (i >= 0) S.mrbw = i;
@@ -1383,9 +1448,10 @@ static freq_t ss_parse_mhz(const char *s) {
   while (*s >= '0' && *s <= '9') mhz = mhz * 10 + (uint32_t)(*s++ - '0');
   if (*s == '.')
     for (s++; *s >= '0' && *s <= '9' && scale > 1; s++) { scale /= 10; frac += (uint32_t)(*s - '0') * scale; }
-  if (mhz > 4000) mhz = 4000;
+  if (mhz > SS_MAN_MHZ) mhz = SS_MAN_MHZ;
   return (freq_t)mhz * 1000000 + frac;
 }
+#ifdef SS_ONLY
 static float ss_parse_num(const char *s) {
   bool neg = *s == '-';
   float v = 0, sc = 1;
@@ -1395,6 +1461,7 @@ static float ss_parse_num(const char *s) {
     for (s++; *s >= '0' && *s <= '9'; s++) { sc *= 0.1f; v += (float)(*s - '0') * sc; }
   return neg ? -v : v;
 }
+#endif
 static freq_t ss_clamp(freq_t f, freq_t lo, freq_t hi) { return f < lo ? lo : f > hi ? hi : f; }
 
 static const char *ss_kp_label(int i) {
@@ -1402,7 +1469,7 @@ static const char *ss_kp_label(int i) {
   return t[i];
 }
 static void ss_keypad_done(bool ok) {
-  freq_t lo = S.minput ? SS_HIGH_MIN : 0, hi = S.minput ? SS_HIGH_MAX : DEFAULT_MAX_FREQ;
+  freq_t lo = SS_MAN_LO, hi = SS_MAN_HI;
   switch (S.kt) {
   case KT_START:
     if (ok) { S.mf0 = ss_clamp(ss_parse_mhz(S.kb), lo, hi - 100000); if (S.mf1 <= S.mf0) S.mf1 = ss_clamp(S.mf0 + 1000000, lo, hi); }
@@ -1410,6 +1477,7 @@ static void ss_keypad_done(bool ok) {
   case KT_STOP:
     if (ok) { S.mf1 = ss_clamp(ss_parse_mhz(S.kb), lo + 100000, hi); if (S.mf0 >= S.mf1) S.mf0 = S.mf1 > lo + 1000000 ? S.mf1 - 1000000 : lo; }
     ss_go(SC_MAN_SETUP); break;
+#ifdef SS_ONLY
   case KT_LEVEL:                                         // HIGH jack level calibration, as the stock "INPUT LEVEL" entry
     if (ok && S.kidx > 0) {
       markers[0].trace = TRACE_ACTUAL;
@@ -1422,6 +1490,7 @@ static void ss_keypad_done(bool ok) {
     if (ok) set_10mhz(ss_parse_mhz(S.kb));               // ignores anything outside 9 - 11 MHz, saves the config
     set_refer_output(-1);
     ss_go(SC_HEALTH); break;
+#endif
   }
 }
 static void scr_keypad(void) {
@@ -1442,6 +1511,7 @@ static void scr_keypad(void) {
   S.dirty = false; S.live = true; S.newdata = true;      // redraw the number only
 }
 
+#ifdef SS_ONLY
 static void scr_calh(void) {
   char b[40];
   ss_title("Level Cal: HIGH jack", NULL);
@@ -1467,15 +1537,20 @@ static void scr_freqcal(void) {
   if (ss_key(3, "Enter")) ss_keypad(KT_10MHZ);
 }
 
+#endif
+
 static void scr_dfu(void) {
   ss_title("Update mode (DFU)", NULL);
   int y = ss_para(S_TOP, T_BIG, C_TEXT, "For loading firmware over USB.");
-  ss_para(y, T_SMALL, C_TEXT, "The screen goes white and the tinySA waits for the new firmware. To leave without updating, switch it off and on again.\nYou can also get here by holding the jog switch while switching on.");
-  if (ss_back()) { ss_go(SC_HEALTH); return; }
+  ss_para(y, T_SMALL, C_TEXT, "The screen goes white and the tinySA waits for the new firmware. To leave without updating, switch it off and on again.\nYou can also get here by holding the jog switch while switching on."
+#ifdef TINYSA4
+          "\nOr use the SD card: Expert, STORAGE, UPDATE FIRMWARE."
+#endif
+          );
+  if (ss_back()) { ss_go(SC_SETTINGS); return; }
   ss_key(1, NULL); ss_key(2, NULL);
   if (ss_key(3, "Enter DFU")) enter_dfu();
 }
-#endif
 
 //------------------------------------------------------------------------------
 // ABOUT: credits and the two QR codes (Buy Me a Coffee, Dude Tested on YouTube)
@@ -1516,13 +1591,7 @@ static void scr_about(void) {
     ss_text(SW / 4 + gap, y, 1, T_SMALL, C_TEXT, C_BG, "Subscribe: Dude Tested");
   }
   if (ss_back()) ss_go(SC_HOME);
-  if (ss_key(1, ss_theme_names[SS_THEME])) {             // next colour theme, remembered
-    int t = (SS_THEME + 1) % 3;
-    SS_CFG[3] = (SS_CFG[3] & ~6) | (t << 1);
-    TH = ss_themes[t];
-    config_save();
-  }
-  ss_key(2, NULL);
+  ss_key(1, NULL); ss_key(2, NULL);
 #ifndef SS_ONLY
   if (ss_key(3, "Expert")) ss_expert();
 #endif
@@ -1554,13 +1623,14 @@ static void ss_screen(void) {
 #endif
   case SC_ABOUT:      scr_about(); break;
   case SC_TX_REPEAT:  scr_tx_repeat(); break;
-#ifdef SS_ONLY
+  case SC_SETTINGS:   scr_settings(); break;
   case SC_MANUAL:     scr_manual(); break;
   case SC_MAN_SETUP:  scr_man_setup(); break;
   case SC_KEYPAD:     scr_keypad(); break;
+  case SC_DFU:        scr_dfu(); break;
+#ifdef SS_ONLY
   case SC_CALH:       scr_calh(); break;
   case SC_FREQCAL:    scr_freqcal(); break;
-  case SC_DFU:        scr_dfu(); break;
 #endif
   }
 }
@@ -1673,7 +1743,6 @@ void ss_start(void) {
   if (SS_CFG[1] > 99) SS_CFG[1] = 0;
   if (SS_CFG[0] > SS_BANDS) SS_CFG[0] = 0;
   if (SS_CFG[2] > SS_POWERS) SS_CFG[2] = 0;
-  if (SS_THEME > 2) SS_CFG[3] &= ~6;
   TH = ss_themes[SS_THEME];
   S.band = SS_CFG[0] ? SS_CFG[0] - 1 : 0;
   ss_enter();

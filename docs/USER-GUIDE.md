@@ -31,7 +31,7 @@ The Basic build now works the way DipStick does on the NanoVNA: SpecStik is the 
 
 - You get every SpecStik screen, in the same font as the Ultra.
 - **Manual** (bottom left of the Home screen) lets you set the analyzer by hand: start and stop frequency, which jack, attenuation and RBW, with a marker.
-- **Settings & cal** has Level Cal for both jacks, Self Test, Touch Cal, Touch Test, Frequency cal, update mode (DFU) and factory reset.
+- **Settings** has the colour theme, and Level Cal for both jacks, Self Test, Touch Cal, Touch Test, Frequency cal, update mode (DFU) and factory reset.
 - The stock menus are not included. The waterfall, extra traces, presets, the special measurement modes and the deep expert tuning are not on the screen.
 - PC control over USB stays.
 - The stock firmware is one flash away, and you can switch back and forth as often as you like. Nothing on the tinySA is changed permanently.
@@ -68,7 +68,8 @@ Flash a stock tinySA `.bin` exactly the same way you installed SpecStik. Stock f
 
 - Tap a button, or use the jog switch: up and down move between buttons, a press selects.
 - **Back** is at the bottom left of every screen. A long press on the jog switch also goes back.
-- **Themes:** About > Theme switches between Day (white with blue), Dark and Blue. Your choice is remembered.
+- **Themes:** Settings has four: Day (white with blue), Dark, Blue and CB safe (colour-blind safe: blue, yellow and magenta instead of green and red). Your choice is remembered.
+- **Battery:** the level is shown at the top right of every screen. The percentage is a rough figure worked out from the battery voltage, and it reads high while the tinySA is charging.
 
 ## The screens
 
@@ -107,6 +108,8 @@ A spectrum analyzer can show signals that are not really there. Pick a band, tap
 
 Pick a ham band and see what is on it. Tap the graph to put a marker on a signal; **Peak** jumps to the strongest one. The frequency and level of the marker are shown at the top. The scale on the left is the level in dBm (10 dB per line), and the numbers under the graph are the start, middle and end frequency in MHz.
 
+**Custom**, at the end of the band list, opens **Manual** for a range of your own, for example the aircraft band.
+
 Bands above the normal range (800 MHz on the Ultra, 900 MHz on the Ultra+) need Ultra mode. SpecStik asks before turning it on, because readings up there are less exact and ghost signals are more likely.
 
 ### Test a receiver
@@ -117,31 +120,38 @@ A test signal for checking a receiver, set in S-units: S9 is -73 dBm below 30 MH
 
 For hunting down interference. Pick a range, put the antenna on and walk around. The big number and the bar go up as you get closer to the source, the red mark holds the highest level seen, and "hotter" or "colder" tells you which way it is going. **Sound** adds a tone that rises with the signal.
 
-### Fix / calibrate (Ultra)
+### Manual
 
-- **Level Cal:** makes the dBm readings exact. Connect the short cable between the two jacks, tap Go and wait.
-- **Self Test:** checks that the tinySA works, with the same cable.
-- **Touch Cal:** for when taps land in the wrong place.
-- **Fix my tinySA:** back to factory settings, for when the trace is a flat line or the tinySA ignores changes. It erases all settings and your level calibration, so run Level Cal afterwards.
-
-### Manual (Basic)
-
-For setting the analyzer by hand. The graph shows the range you chose; tap it to place a marker, or tap **Peak**. **Setup** opens:
+A range of your own, set by hand. Open it with **Custom** in the Scan a band list, or with **Manual** on the Basic's Home screen. The graph shows the range you chose; tap it to place a marker, or tap **Peak**. **Setup** opens:
 
 - **Start** and **Stop:** tap one and type the frequency in MHz.
-- **LOW jack / HIGH jack:** LOW covers 0.1 to 350 MHz and has the attenuator, HIGH covers 240 to 959 MHz.
-- **Atten:** auto, or a fixed 0 to 30 dB (LOW jack only). More attenuation protects against overload from strong signals.
+- **LOW jack / HIGH jack (Basic):** LOW covers 0.1 to 350 MHz and has the attenuator, HIGH covers 240 to 959 MHz.
+- **Atten:** auto, or a fixed 0 to 30 dB (on the Basic, LOW jack only). More attenuation protects against overload from strong signals.
 - **RBW:** auto, or a fixed filter width. Narrower separates close signals and lowers the noise, but sweeps slower.
 
-### Settings & calibration (Basic)
+On the Ultra the range stops at the top of the normal range unless Ultra mode is on.
 
-- **Level Cal, LOW jack:** connect the short cable between the two jacks, tap Go and wait.
-- **Level Cal, HIGH jack:** feed a steady signal of known level into the HIGH jack, tap **Set level** and type its real level in dBm.
-- **Self Test:** with the cable between the two jacks. Each test shows PASS or FAIL.
-- **Touch Cal / Touch Test:** set and check where taps land.
-- **Frequency cal:** puts a 10 MHz test signal on the calibration output. Measure it with a frequency counter you trust and type what you measured.
-- **Update (DFU):** starts update mode for loading firmware over USB.
-- **Factory reset:** back to factory settings. Run Level Cal afterwards.
+### Settings
+
+Everything about the tinySA itself.
+
+- **Theme:** Day, Dark, Blue or CB safe.
+- **Sound (Ultra):** the tone used by Find noise.
+- **Dimmer / Brighter (Ultra):** screen brightness.
+- **Calibrate:** opens the calibration screens below.
+- **Update:** starts update mode (DFU) for loading firmware over USB. On the Ultra you can also update from the SD card through Expert.
+- **Factory reset:** back to factory settings, for when the trace is a flat line or the tinySA ignores changes. It erases all settings and your level calibration, so run Level Cal afterwards.
+
+Changes are saved when you leave the screen with **Back**.
+
+### Calibrate
+
+- **Level Cal** (on the Basic: **Level Cal, LOW jack**): makes the dBm readings exact. Connect the short cable between the two jacks, tap Go and wait.
+- **Self Test:** checks that the tinySA works, with the same cable. On the Basic each test shows PASS or FAIL.
+- **Touch Cal:** for when taps land in the wrong place.
+- **Level Cal, HIGH jack (Basic):** feed a steady signal of known level into the HIGH jack, tap **Set level** and type its real level in dBm.
+- **Touch Test (Basic):** check where taps land.
+- **Frequency cal (Basic):** puts a 10 MHz test signal on the calibration output. Measure it with a frequency counter you trust and type what you measured.
 
 ### Expert (Ultra)
 
@@ -149,7 +159,7 @@ The complete stock tinySA screens and menus. Choose **SPECSTIK** at the top of t
 
 ### About
 
-Version, credits, the colour theme, and QR codes for Buy Me a Coffee and the Dude Tested YouTube channel.
+Version, credits, and QR codes for Buy Me a Coffee and the Dude Tested YouTube channel.
 
 ## Something is wrong, or I have an idea
 

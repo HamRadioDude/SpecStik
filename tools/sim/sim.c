@@ -72,6 +72,11 @@ void set_refer_output(int v) { (void)v; }
 void set_10mhz(freq_t f) { (void)f; }
 float set_actual_power(float level) { (void)level; return 0; }
 void enter_dfu(void) {}
+int16_t adc_vbat_read(void) { return 4000; }
+void lcd_setBrightness(uint16_t b) { (void)b; }
+#ifdef TINYSA4
+freq_t ULTRA_MAX_FREQ = 4350000000ULL;
+#endif
 void touch_draw_test(void) {}
 const char *get_hw_version_text(void) { return "V0.4.5.1"; }
 marker_t markers[4];
@@ -172,25 +177,29 @@ int main(int argc, char **argv) {
   float m2[] = {7.08f, 14.2f}, d2[] = {-61.0f, -79.0f};
   spectrum(m2, d2, 2);
   S.hrange = 0; S.peak = -70.0f; S.maxhold = -55.0f; ss_go(SC_HUNT); S.newdata = true; show(dir, "12-rfi-hunt");
-  ss_go(SC_HEALTH); show(dir, "13-health");
+  ss_go(SC_SETTINGS); show(dir, "13-settings");
+  SS_CFG[3] |= 6; TH = ss_themes[3]; show(dir, "13c-settings-cb-safe");
+  S.fund = 36.9f; ss_go(SC_TX_LIVE); show(dir, "13d-cb-safe-verdict"); SS_CFG[3] &= ~6; TH = ss_themes[0];
+  ss_go(SC_HEALTH); show(dir, "13b-calibrate");
+  ss_open_band_list(BF_SCAN, SC_HOME); show(dir, "08a-scan-bands");
   ss_go(SC_HC_CAL); show(dir, "14-level-cal");
   S.reset_arm = 1; ss_go(SC_HC_RESET); show(dir, "15-factory-reset");
 #ifdef TINYSA4
   ss_go(SC_ULTRA); show(dir, "16-ultra-mode");
 #endif
   ss_go(SC_ABOUT); show(dir, "17-about");
-#ifdef SS_ONLY
   float m3[] = {98.1f, 145.2f, 222.0f}, d3[] = {-42.0f, -66.0f, -80.0f};
   S.minput = 0; ss_man_range(); set_sweep_frequency(ST_START, S.mf0); set_sweep_frequency(ST_STOP, S.mf1);
   spectrum(m3, d3, 3);
   S.peak = -42.0f; ss_go(SC_MANUAL); S.newdata = true; S.mark = ss_peak(false); show(dir, "18-manual");
   ss_go(SC_MAN_SETUP); show(dir, "19-manual-setup");
   ss_keypad(KT_START); strcpy(S.kb, "144.2"); S.kn = 5; show(dir, "20-keypad");
+  ss_go(SC_DFU); show(dir, "23-dfu");
+#ifdef SS_ONLY
   { float m4[] = {433.9f}, d4[] = {-33.4f};
     set_sweep_frequency(ST_START, SS_HIGH_MIN); set_sweep_frequency(ST_STOP, SS_HIGH_MAX); spectrum(m4, d4, 1); }
   ss_go(SC_CALH); S.newdata = true; show(dir, "21-level-cal-high");
   ss_go(SC_FREQCAL); show(dir, "22-frequency-cal");
-  ss_go(SC_DFU); show(dir, "23-dfu");
   ss_handoff(SWEEP_SELFTEST);
   for (int i = 0; i < 12; i++) ss_test_result(i, i == 7 ? 2 : 1, i == 7 ? "Signal level " : "");
   save(dir, "24-self-test");

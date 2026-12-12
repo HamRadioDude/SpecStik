@@ -62,7 +62,7 @@ extern bool dirty;
 extern uint8_t in_selftest;
 typedef struct { uint8_t mute; int test, test_argument; } setting_t;
 extern setting_t setting;
-typedef struct { uint32_t dummy; int8_t ultra; } config_t;
+typedef struct { uint32_t dummy; int8_t ultra; uint8_t _brightness; } config_t;
 extern config_t config;
 freq_t getFrequency(uint16_t i);
 void reset_settings(int m);
@@ -89,6 +89,12 @@ void set_refer_output(int v);
 void set_10mhz(freq_t f);
 float set_actual_power(float level);
 void enter_dfu(void);
+int16_t adc_vbat_read(void);
+void lcd_setBrightness(uint16_t b);
+#ifdef TINYSA4
+#define __LCD_BRIGHTNESS__
+extern freq_t ULTRA_MAX_FREQ;
+#endif
 void touch_draw_test(void);
 const char *get_hw_version_text(void);
 #define TRACE_ACTUAL 0
