@@ -54,6 +54,7 @@
 #endif
 #define S_KEYS_Y (SH - S_KEYS)
 #define S_TOP    (S_BAR + S_PAD)
+#define SS_PAGE_ROWS 4         // rows per page of a paged grid: as many as take a finger
 
 // Colours (stock RGB565 macro: already in LCD byte order)
 // Themes: DipStick's DAY and DT colours, a blue one, and a colour-blind safe one after
@@ -113,6 +114,7 @@ static struct {
   uint8_t gmod, glevel, gstep, gon;         // Generator
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
   uint8_t reset_arm, small, tile, lastv, hscr;   // hscr: the screen Help was opened from
+  uint8_t page;                             // current page of a paged grid on this screen
   uint8_t manfor;                           // Manual setup opened for: 0 the Manual graph, 1 Find noise
   uint8_t minput, matt, mrbw, kt, kn;       // Manual screen and keypad
   int16_t kidx;
@@ -309,7 +311,7 @@ static const char *ss_watts_unit(float dbm) { return ss_watts(dbm) >= 1.0f ? "W"
 //------------------------------------------------------------------------------
 // Immediate mode widgets
 //------------------------------------------------------------------------------
-static void ss_go(uint8_t scr) { S.scr = scr; S.focus = 0; S.dirty = true; S.live = false; S.mark = -1; }
+static void ss_go(uint8_t scr) { S.scr = scr; S.focus = 0; S.page = 0; S.dirty = true; S.live = false; S.mark = -1; }
 
 // Filled box with rounded corners
 static void ss_rfill(int x, int y, int w, int h, pixel_t c) {
@@ -456,15 +458,41 @@ static int ss_para(int y, int size, pixel_t c, const char *s) {
   return y;
 }
 
-// Grid of n buttons in cols columns inside the content area; returns the index tapped or -1
-static int ss_grid(int n, int cols, int y0, int y1, const char *(*label)(int), int sel) {
-  int rows = (n + cols - 1) / cols;
+// A grid of buttons in reading order. Returns the index tapped, or -1.
+//
+// maxrows > 0 splits a grid taller than that into pages, with Prev and Next on
+// soft keys 1 and 2, so a long list keeps its buttons at a size a finger can
+// hit instead of shrinking them. A screen asking for this leaves keys 1 and 2
+// free. maxrows 0 is the old behaviour: everything on one screen, however small.
+static int ss_grid_rows(int n, int cols, int y0, int y1, const char *(*label)(int), int sel, int maxrows) {
+  int first = 0, pages = 1, rows = (n + cols - 1) / cols;
+  if (maxrows > 0 && rows > maxrows) {
+    int per = maxrows * cols;
+    pages = (n + per - 1) / per;
+    if (S.page >= pages) S.page = (uint8_t)(pages - 1);
+    first = S.page * per;
+    n -= first;
+    if (n > per) n = per;
+    rows = maxrows;                                      // same button size on every page
+  }
   int gw = (SW - S_PAD) / cols, gh = (y1 - y0) / rows;
   for (int i = 0; i < n; i++) {
-    int x = S_PAD + (i % cols) * gw, y = y0 + (i / cols) * gh;
-    if (ss_btn(x, y, gw - S_PAD, gh - S_PAD, label(i), i == sel ? C_ACCENT : C_KEY, i == sel ? C_BG : C_TEXT)) return i;
+    int x = S_PAD + (i % cols) * gw, y = y0 + (i / cols) * gh, g = first + i;
+    if (ss_btn(x, y, gw - S_PAD, gh - S_PAD, label(g), g == sel ? C_ACCENT : C_KEY, g == sel ? C_BG : C_TEXT)) return g;
+  }
+  if (pages > 1) {                                       // keys 1 and 2 page, declared on every page
+    bool prev = ss_key(1, S.page ? "< Prev" : NULL);
+    bool next = ss_key(2, S.page < pages - 1 ? "Next >" : NULL);
+    if (prev || next) {
+      S.page = (uint8_t)(S.page + (next ? 1 : -1));
+      S.focus = 0;                                       // the old focus can be off this page
+      S.dirty = true;                                    // a shorter page would leave the last one behind
+    }
   }
   return -1;
+}
+static int ss_grid(int n, int cols, int y0, int y1, const char *(*label)(int), int sel) {
+  return ss_grid_rows(n, cols, y0, y1, label, sel, 0);
 }
 
 //------------------------------------------------------------------------------
@@ -655,7 +683,7 @@ static void scr_bands(void) {
   static const char *const t[] = {"Check my radio: band", "Scan a band", "Is it real?: band", "Test a receiver: band"};
   ss_title(t[S.bfor], NULL);
   int n = ss_band_count();
-  int i = ss_grid(n, SW > 400 ? 6 : 4, S_TOP, S_KEYS_Y, ss_band_label, (int)SS_CFG[0] - 1);
+  int i = ss_grid_rows(n, SW > 400 ? 6 : 4, S_TOP, S_KEYS_Y, ss_band_label, (int)SS_CFG[0] - 1, SS_PAGE_ROWS);
   if (ss_back()) { ss_go(S.back); return; }
   if (i == n - 1) {                                      // Custom: a range (Scan a band) or one frequency
     if (S.bfor == BF_SCAN) ss_man_start(); else ss_keypad(KT_FREQ);
