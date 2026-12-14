@@ -805,11 +805,23 @@ void ili9341_set_background(uint16_t bg_idx)
 
 // SpecStik: 1 portrait (the tinySA turned a quarter turn clockwise, jacks up),
 // 2 portrait the other way up, 0 back to landscape; all turned round when the display is flipped
+static uint8_t lcd_portrait;                             // how ili9341_portrait() last turned the display
 void ili9341_portrait(uint8_t o) {
+  lcd_portrait = o;
   uint8_t memAcc = o == 1 ? (config.flip ? DISPLAY_ROTATION_90 : DISPLAY_ROTATION_270)
                  : o == 2 ? (config.flip ? DISPLAY_ROTATION_270 : DISPLAY_ROTATION_90)
                           : (config.flip ? DISPLAY_ROTATION_180 : DISPLAY_ROTATION_0);
   send_command(ILI9341_MEMORY_ACCESS_CONTROL, 1, &memAcc);
+}
+
+// A capture reads LCD_WIDTH x LCD_HEIGHT in landscape. With the display turned to portrait that area
+// is wider than the screen and the read wraps round (issue #26), so a capture turns it to landscape
+// for the read and back after: ili9341_capture_turn(0) before, then with the value it returned.
+// A portrait screen arrives turned on its side, but whole.
+uint8_t ili9341_capture_turn(uint8_t o) {
+  uint8_t was = lcd_portrait;
+  if (o != was) ili9341_portrait(o);
+  return was;
 }
 
 void ili9341_set_rotation(uint8_t r)

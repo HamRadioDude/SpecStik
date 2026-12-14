@@ -1285,9 +1285,12 @@ VNA_SHELL_FUNCTION(cmd_capture)
   // read pixel count at one time (PART*2 bytes required for read buffer)
   (void)argc;
   (void)argv;
+  uint8_t turned = ili9341_capture_turn(0);   // read in landscape, also when SpecStik shows portrait
 #ifdef __CAPTURE_RLE8__
-  if (argc > 0 && capture_rle8())       // any argument as in NanoVNA-D, raw if the screen has too many colours
+  if (argc > 0 && capture_rle8()) {     // any argument as in NanoVNA-D, raw if the screen has too many colours
+    ili9341_capture_turn(turned);
     return;
+  }
 #endif
   int y;
 #ifdef TINYSA4
@@ -1309,6 +1312,7 @@ VNA_SHELL_FUNCTION(cmd_capture)
     streamWrite(shell_stream, (void*)buf, 2 * LCD_WIDTH * sizeof(uint16_t));
   }
 #endif
+  ili9341_capture_turn(turned);
 }
 
 #ifdef ENABLE_SD_CARD_CMD

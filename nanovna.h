@@ -1237,6 +1237,7 @@ void ili9341_bulk(int x, int y, int w, int h);              // send data to disp
 void ili9341_fill(int x, int y, int w, int h);
 void ili9341_flip(bool flip);
 void ili9341_portrait(uint8_t o);
+uint8_t ili9341_capture_turn(uint8_t o);
 
 // Double buffer mode parser
 #if DISPLAY_CELL_BUFFER_COUNT == 1
