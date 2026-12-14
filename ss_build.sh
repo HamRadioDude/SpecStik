@@ -18,6 +18,11 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || echo 0)
 export SOURCE_DATE_EPOCH
 UPSTREAM="v1.4-345-gf38c7d7"          # upstream tinySA commit this is based on
 SS_VERSION=$(sed -n 's/^#define SS_VERSION "\(.*\)"/\1/p' ss_ui.c)
+# A release is built from committed source only (issue #22); set SS_DIRTY_OK=1 for a build to try out
+if [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] && [ -z "$SS_DIRTY_OK" ]; then
+  echo "uncommitted changes: commit them first, or set SS_DIRTY_OK=1 for a build that is not a release" >&2
+  exit 1
+fi
 mkdir -p release
 for t in F072 F303; do
   make clean >/dev/null 2>&1 || true
@@ -26,6 +31,15 @@ for t in F072 F303; do
   cp build/$p.bin release/SpecStik-$n-$SS_VERSION.bin
   if [ $t = F303 ]; then              # set the trailer CRC so the SD card update checks the file
     python3 -I tools/fw_crc.py release/SpecStik-$n-$SS_VERSION.bin
+    if [ "$(tail -c 4 release/SpecStik-$n-$SS_VERSION.bin | od -An -tx1 | tr -d ' \n')" = "ffffffff" ]; then
+      echo "release/SpecStik-$n-$SS_VERSION.bin: the trailer CRC is not set" >&2
+      exit 1
+    fi
+  fi
+  # the version the device reports must be the one this script asked for
+  if ! grep -a -q "${p}_${UPSTREAM}-SpecStik-${SS_VERSION}" release/SpecStik-$n-$SS_VERSION.bin; then
+    echo "release/SpecStik-$n-$SS_VERSION.bin: does not carry version ${p}_${UPSTREAM}-SpecStik-${SS_VERSION}" >&2
+    exit 1
   fi
 done
 make clean >/dev/null 2>&1 || true
