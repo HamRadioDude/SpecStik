@@ -148,7 +148,7 @@ static struct {
   uint8_t fresh, ln, kmask, kmask_new, jog;  // jog: the jog switch has moved on this screen (show where it is)      // first draw of a screen; list rows (jog moves in them); soft keys shown
   uint8_t kbi[4];                           // button index of each soft key, for the jog
   char kl[4][12];                           // soft key labels, drawn after the screen
-  uint8_t manfor;                           // Manual setup opened for: 0 the Manual graph, 1 Find noise, 2 Is it real?
+  uint8_t manfor;                           // Manual setup opened for: 0 the Manual graph, 1 Find noise, 2 Is it real?, 3 Scan a band
   uint8_t grp;                              // band group shown in the band list
   uint8_t minput, matt, mrbw, kt, kn;       // Manual screen and keypad
   int16_t kidx;
@@ -877,6 +877,7 @@ static int ss_band_count(void) {                         // bands in the open gr
 static void ss_band_chosen(int b);
 static const char *const ss_job_title[] = {"Check my radio: band", "Scan a band", "Is it real?: band", "Test a receiver: band"};
 static void ss_real_setup(void);
+static void ss_scan_setup(void);
 // First tap: a group of bands, or a frequency of your own
 static void scr_groups(void) {
   ss_title(ss_job_title[S.bfor], NULL);
@@ -886,7 +887,7 @@ static void scr_groups(void) {
   if (k == -2) { ss_go(S.back); return; }
   if (k >= 0) i = k;
   if (i == SS_GROUPS) {                                  // Custom: a range (Scan a band, Is it real?) or one frequency
-    if (S.bfor == BF_SCAN) ss_man_start();
+    if (S.bfor == BF_SCAN) ss_scan_setup();              // asks for the range first, as Is it real? does (issue #24)
     else if (S.bfor == BF_REAL) ss_real_setup();
     else ss_keypad(KT_FREQ);
   } else if (i >= 0) { S.grp = i; ss_go(SC_BANDS); }
@@ -1410,9 +1411,9 @@ static void scr_gen(void) {
   if (ss_key(2, b)) { S.gstep = (S.gstep + 1) % 4; }
   if (ss_key(3, S.gon ? "Turn OFF" : "Turn ON")) { S.gon = !S.gon; ch = true; }
   if (ch) { ss_gen_apply(); return; }
-  if (S.pass != P_DRAW) return;
   int fw = SW - 2 * bw - 4 * S_PAD;
-  // the level, between - and +: tap it to type a level in dBm
+  // the level, between - and +: tap it to type a level in dBm. Declared in the hit pass too,
+  // or it is drawn but a tap never reaches it (issue #23)
   if (S.gtyped) plot_printf(b, sizeof b, "%.1f dBm", S.gdbm);
   else if (S.glevel <= 9) plot_printf(b, sizeof b, "S%d  (%d dBm)", S.glevel, (int)ss_gen_dbm());
   else plot_printf(b, sizeof b, "S9+%d  (%d dBm)", (S.glevel - 9) * 10, (int)ss_gen_dbm());
@@ -1757,6 +1758,11 @@ static void ss_real_setup(void) {                        // Is it real? on a sta
   if (S.mf1 == 0) ss_man_range();
   ss_go(SC_MAN_SETUP);
 }
+static void ss_scan_setup(void) {                        // Scan a band on a start / stop range of your own
+  S.manfor = 3;
+  if (S.mf1 == 0) ss_man_range();
+  ss_go(SC_MAN_SETUP);
+}
 static void ss_man_start(void) {
   S.manfor = 0;
   if (S.mf1 == 0) ss_man_range();
@@ -1794,7 +1800,7 @@ static const char *ss_att_label(int i) { static const char *const t[] = {"Atten\
 static const char *ss_rbw_label(int i) { static const char *const t[] = {"RBW\nauto", "3k", "10k", "30k", "100k", "300k", "600k"}; return t[i]; }
 static void scr_man_setup(void) {
   char b[40];
-  ss_title(S.manfor == 2 ? "Is it real?: your range" : S.manfor ? "Find noise: your range" : "Manual: setup", NULL);
+  ss_title(S.manfor == 3 ? "Scan a band: your range" : S.manfor == 2 ? "Is it real?: your range" : S.manfor ? "Find noise: your range" : "Manual: setup", NULL);
   int y = S_TOP, rh = (S_KEYS_Y - S_TOP) / SS_MAN_ROWS, hw = (SW - S_PAD) / 2;
   memcpy(b, "Start\n", 6); ss_fmt_mhz(b + 6, sizeof b - 6, S.mf0);
   if (ss_btn(S_PAD, y, hw - S_PAD, rh - S_PAD, b, C_KEY, C_TEXT)) { ss_keypad(KT_START); return; }
@@ -1822,7 +1828,7 @@ keys:
   S.small = 0;
   if (ss_back()) {                                       // Back goes back; only Done starts (issue #7)
     if (S.manfor == 1) ss_go(SC_HUNT_RANGE);
-    else if (S.manfor == 2) ss_go(SC_GROUPS);
+    else if (S.manfor >= 2) ss_go(SC_GROUPS);            // Is it real? and Scan a band: back to the list
     else { ss_man_apply(); ss_go(SC_MANUAL); }           // Manual: back to its graph, with the changes
     return;
   }
@@ -1837,12 +1843,12 @@ keys:
       return;
     }
     ss_man_apply();
-    if (S.manfor) {                                      // Find noise on this range
+    if (S.manfor == 1) {                                 // Find noise on this range
       S.hrange = SS_RANGES;
       S.maxhold = -200.0f; S.last = -200.0f; S.peak = -200.0f;
       S.sound = (SS_CFG[3] & SSF_SOUND) != 0;
       ss_go(SC_HUNT);
-    } else ss_go(SC_MANUAL);
+    } else { S.manfor = 0; ss_go(SC_MANUAL); }           // from here on it is the Manual graph's own setup
   }
 }
 
