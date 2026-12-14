@@ -37,6 +37,15 @@ Windows may warn that the files came from the internet. Choose "More info",
 then "Run anyway". The scripts are plain text: open them in Notepad to see
 exactly what they do.
 
+Windows Defender has flagged a SpecStik kit as Trojan:Script/Wacatac.B!ml.
+That is a false alarm. The !ml means it is a guess by Defender's machine
+learning check, which often trips on new zips that contain scripts. This kit
+holds only plain-text .bat scripts, the firmware files, and dfu-util.exe and
+libusb-1.0.dll exactly as the dfu-util project ships them. You can check the
+zip against the SHA-256 on the SpecStik release page. If Defender blocks it,
+please tell us at https://github.com/HamRadioDude/SpecStik/issues/18 and do
+not turn Defender off to get round it.
+
 
 Step 2. Run install.bat
 -----------------------

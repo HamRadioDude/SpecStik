@@ -127,7 +127,10 @@ All screenshots are in [docs/screenshots](docs/screenshots).
 
 Your settings, calibration and presets stay as they are when you install SpecStik.
 
-**On Windows, the easy way:** download `SpecStik-Windows-Kit.zip` from the [releases page](https://github.com/HamRadioDude/SpecStik/releases) with the `.bin` for your model, choose Extract All, put the `.bin` in the folder and double-click `install.bat`. It works for every model, saves a full backup of the tinySA first and only installs if the backup saved. `restore.bat` puts a backup back. The kit includes dfu-util 0.11 (GPL v2) and libusb (LGPL 2.1), with their source on the same release. The scripts are in [tools/windows-kit](tools/windows-kit). The [user manual](docs/SpecStik-User-Manual.pdf) has the steps with what to do if it stops.
+**On Windows, the easy way:** download `SpecStik-(version)-Windows-kit.zip` from the [releases page](https://github.com/HamRadioDude/SpecStik/releases), choose Extract All, and double-click `install.bat`. The kit has SpecStik for both models. It saves a full backup of the tinySA first and only installs if the backup saved. `restore.bat` puts a backup back, and `stock.bat` switches to the stock tinySA firmware (calibration kept), which is also a quick way to tell a SpecStik problem from a tinySA one. The kit includes dfu-util 0.11 (GPL v2) and libusb (LGPL 2.1), with their source on the 0.8.0-test release. The scripts are in [tools/windows-kit](tools/windows-kit). The [user manual](docs/SpecStik-User-Manual.pdf) has the steps with what to do if it stops.
+
+> [!WARNING]
+> Windows Defender has flagged a SpecStik kit as `Trojan:Script/Wacatac.B!ml` ([#18](https://github.com/HamRadioDude/SpecStik/issues/18)). That is a false alarm from Defender's machine-learning guess (the `!ml`), which often trips on new zips with scripts in them. The kit holds only plain-text `.bat` scripts you can read first, the firmware, and dfu-util and libusb unchanged. Check the zip against the SHA-256 on the release page. If Defender blocks it, please say so in #18 rather than turning Defender off, or install the `.bin` with any DFU tool instead.
 
 **tinySA Ultra, from the SD card:**
 
