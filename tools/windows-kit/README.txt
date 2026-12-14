@@ -29,8 +29,8 @@ Right-click the zip and choose Extract All. The kit does not work from inside
 the zip.
 
 The folder it makes has everything: SpecStik for both models
-(SpecStik-Basic-(version).bin and SpecStik-Ultra-(version).bin), and
-dfu-util.exe and libusb-1.0.dll, which talk to the tinySA. Keep them all next
+(SpecStik-Basic-(version).bin and SpecStik-Ultra-(version).bin), the stock
+tinySA firmware for switching back (see below), and dfu-util.exe and libusb-1.0.dll, which talk to the tinySA. Keep them all next
 to install.bat.
 
 Windows may warn that the files came from the internet. Choose "More info",
@@ -81,12 +81,35 @@ settings and calibration included.
 Keep the backups folder. Each copy is named with the date and time it was made.
 
 
+Switching to the stock tinySA firmware
+--------------------------------------
+
+On the original tinySA, SpecStik takes the place of the stock menus, because
+the two together do not fit in its memory. If you want the stock menus for a while, double-click
+stock.bat. It works just like install.bat: it saves a copy first, then puts
+the stock tinySA firmware on. Your calibration and settings are kept, and so
+are your SpecStik settings, ready for when you come back.
+
+To go back to SpecStik, run install.bat. You can switch as often as you like.
+
+It is also a quick check when something looks wrong: if the stock firmware
+shows the same problem, it is the tinySA or the setup, not SpecStik. Say so
+when you report it.
+
+The stock firmware in this kit is the tinySA firmware version 1.4-345,
+built unchanged from Erik Kaashoek's source, the same version SpecStik
+is based on (Stock-tinySA-v1.4-345.bin and Stock-Ultra-v1.4-345.bin). The
+Ultra does not need this, as Expert on the SpecStik Home screen opens all the
+stock menus, but it works there too. For the newest stock firmware, see
+https://tinysa.org
+
+
 Can this break my tinySA?
 -------------------------
 
 No. Update mode is built into the tinySA's chip and cannot be erased. If
 something goes wrong, switch the tinySA off, hold the jog switch in while you
-switch it on, and run install.bat or restore.bat again.
+switch it on, and run install.bat, stock.bat or restore.bat again.
 
 
 If dfu-util is missing
@@ -121,6 +144,16 @@ The source code of both is on the SpecStik release page for 0.8.0-test:
 dfu-util-0.11.tar.gz and libusb-1.0.24-66-g1a906274-source.tar.gz. It is also
 on the projects' own sites: https://dfu-util.sourceforge.net/ and
 https://github.com/libusb/libusb
+
+
+About the stock tinySA firmware
+-------------------------------
+
+The stock tinySA firmware is by Erik Kaashoek and others, under the GNU
+General Public License version 3, the same licence as SpecStik (see
+SpecStik-and-tinySA-COPYING.txt). Its source is
+in the SpecStik repository at commit af38092, and at
+https://github.com/erikkaashoek/tinySA
 
 
 Need help?

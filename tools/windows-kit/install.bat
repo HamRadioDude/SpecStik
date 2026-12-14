@@ -1,6 +1,8 @@
 @echo off
 rem SpecStik installer for the tinySA (Windows)
 rem Saves a copy of what is on the tinySA first, then puts SpecStik on it.
+rem Started by stock.bat (with the word stock), it puts the stock tinySA
+rem firmware on instead, the same safe way.
 rem Needs dfu-util.exe (version 0.11) in this same folder. See README.txt.
 
 setlocal EnableExtensions EnableDelayedExpansion
@@ -11,8 +13,18 @@ set "DFU=%~dp0dfu-util.exe"
 set "USBID=0483:df11"
 set "ADDR=0x08000000"
 set "LOG=%TEMP%\specstik-install-%RANDOM%.txt"
+set "STOCK=0"
+if /i "%~1"=="stock" set "STOCK=1"
+set "WHAT=SpecStik"
+set "ME=install.bat"
+if "%STOCK%"=="1" (
+  set "WHAT=the stock tinySA firmware"
+  set "ME=stock.bat"
+  title Switch the tinySA to stock firmware
+)
 
 echo.
+if "%STOCK%"=="1" goto intro_stock
 echo  SpecStik installer for the tinySA
 echo  ---------------------------------
 echo.
@@ -20,6 +32,18 @@ echo  This puts SpecStik on your tinySA. Before it changes anything, it saves
 echo  a copy of what is on your tinySA now, so you can always go back with
 echo  restore.bat.
 echo.
+goto intro_done
+:intro_stock
+echo  Switch the tinySA to the stock firmware
+echo  ---------------------------------------
+echo.
+echo  This puts the stock tinySA firmware, with all its menus, back on your
+echo  tinySA. Your calibration and settings are kept. Before it changes
+echo  anything, it saves a copy of what is on your tinySA now.
+echo.
+echo  To go back to SpecStik later, run install.bat.
+echo.
+:intro_done
 
 rem ---------------------------------------------------------------------------
 rem dfu-util must be in this folder, and must start
@@ -41,6 +65,7 @@ if errorlevel 2 goto pick_ultra
 set "MODEL=tinySA"
 set "TAG=tinySA"
 set "PATTERN=SpecStik-Basic-*.bin"
+if "%STOCK%"=="1" set "PATTERN=Stock-tinySA-*.bin"
 set "MAXSIZE=118784"
 set "FULLSIZE=131072"
 set "OTHERCHIP=128*0002Kg"
@@ -49,6 +74,7 @@ goto pick_file
 set "MODEL=tinySA Ultra"
 set "TAG=tinySA-Ultra"
 set "PATTERN=SpecStik-Ultra-*.bin"
+if "%STOCK%"=="1" set "PATTERN=Stock-Ultra-*.bin"
 set "MAXSIZE=245760"
 set "FULLSIZE=262144"
 set "OTHERCHIP=064*0002Kg"
@@ -68,7 +94,7 @@ if "%COUNT%"=="1" (
   set "FW=%FILE_1%"
   goto check_file
 )
-echo  There is more than one SpecStik file for the %MODEL% in this folder:
+echo  There is more than one file of %WHAT% for the %MODEL% in this folder:
 echo.
 for /l %%N in (1,1,%COUNT%) do echo    %%N   !FILE_%%N!
 echo.
@@ -140,7 +166,7 @@ echo.
 rem ---------------------------------------------------------------------------
 rem Put SpecStik on the tinySA
 rem ---------------------------------------------------------------------------
-echo  Step 3 of 3: put SpecStik on the tinySA
+echo  Step 3 of 3: put %WHAT% on the tinySA
 echo.
 echo  This takes up to a minute. Do not unplug the tinySA.
 echo  A warning about a missing DFU suffix is normal.
@@ -156,6 +182,7 @@ if errorlevel 1 goto flash_failed
 if not "%RC%"=="0" goto flash_failed
 
 :flashed
+if "%STOCK%"=="1" goto flashed_stock
 echo  ------------------------------------------------------------
 echo  Done. SpecStik is on your %MODEL%.
 echo  ------------------------------------------------------------
@@ -175,6 +202,24 @@ echo  Keep it. To put it back on the tinySA, run restore.bat.
 echo.
 goto finish
 
+:flashed_stock
+echo  ------------------------------------------------------------
+echo  Done. The stock firmware is on your %MODEL%.
+echo  ------------------------------------------------------------
+echo.
+echo  What to do now:
+echo.
+echo    1. Unplug the USB cable, then switch the tinySA off and on again.
+echo    2. The normal tinySA screen and menus show.
+echo    3. Your settings and calibration from before are kept.
+echo    4. To go back to SpecStik, run install.bat.
+echo.
+echo  Your saved copy is here:
+echo    %~dp0%BACKUP%
+echo  To put exactly that back on the tinySA, run restore.bat.
+echo.
+goto finish
+
 rem ---------------------------------------------------------------------------
 rem Problems. Each one stops the script.
 rem ---------------------------------------------------------------------------
@@ -183,7 +228,7 @@ echo  STOPPED: dfu-util.exe is not in this folder.
 echo.
 echo  This installer needs the free program dfu-util, version 0.11.
 echo  It comes in the SpecStik Windows kit zip on the SpecStik releases page.
-echo  Right-click that zip, choose Extract All, and run install.bat from the
+echo  Right-click that zip, choose Extract All, and run %ME% from the
 echo  folder it makes. It does not work from inside the zip.
 echo.
 echo  If you got these files another way, get dfu-util yourself:
@@ -193,7 +238,7 @@ echo       https://dfu-util.sourceforge.net/releases/
 echo    2. Unpack it, and open the win64 folder inside.
 echo    3. Copy dfu-util.exe and libusb-1.0.dll into this folder:
 echo       %~dp0
-echo    4. Run install.bat again.
+echo    4. Run %ME% again.
 goto fail
 
 :dfu_broken
@@ -201,25 +246,26 @@ echo  STOPPED: dfu-util.exe is here but will not start.
 echo.
 echo  dfu-util.exe needs libusb-1.0.dll in the same folder. Extract
 echo  the SpecStik Windows kit zip again with Extract All, so both files are
-echo  there, then run install.bat again.
+echo  there, then run %ME% again.
 goto fail
 
 :no_file
-echo  STOPPED: no SpecStik file for the %MODEL% is in this folder.
+echo  STOPPED: no file of %WHAT% for the %MODEL% is in this folder.
 echo.
 echo  The file you need has a name like this:
 echo    %PATTERN%
 echo  with the version number where the star is.
 echo.
-echo  Download it from https://github.com/HamRadioDude/SpecStik/releases
-echo  and put it in this folder:
+echo  It comes in the SpecStik Windows kit zip, from
+echo  https://github.com/HamRadioDude/SpecStik/releases
+echo  Put it in this folder:
 echo    %~dp0
-echo  Then run install.bat again.
+echo  Then run %ME% again.
 goto fail
 
 :bad_pick
 echo  STOPPED: that is not one of the numbers in the list.
-echo  Run install.bat again and type one of the numbers shown.
+echo  Run %ME% again and type one of the numbers shown.
 goto fail
 
 :too_big
@@ -230,7 +276,7 @@ echo  Nothing was written to your tinySA.
 goto fail
 
 :too_small
-echo  STOPPED: %FW% is much too small to be SpecStik.
+echo  STOPPED: %FW% is much too small to be firmware for the tinySA.
 echo.
 echo  The download may not have finished. Download it again.
 echo  Nothing was written to your tinySA.
@@ -252,7 +298,7 @@ echo    2. In Zadig, click Options, then List All Devices.
 echo    3. Pick STM32 BOOTLOADER from the list.
 echo    4. Make sure the box to the right of the green arrow says WinUSB.
 echo    5. Click Install Driver, or Replace Driver, and wait for it to finish.
-echo    6. Run install.bat again.
+echo    6. Run %ME% again.
 echo.
 echo  Nothing was written to your tinySA.
 goto fail
@@ -260,7 +306,7 @@ goto fail
 :wrong_model
 echo  STOPPED: the tinySA that is plugged in does not look like a %MODEL%.
 echo.
-echo  Its memory size belongs to the other tinySA model. Run install.bat
+echo  Its memory size belongs to the other tinySA model. Run %ME%
 echo  again and pick the other model at the start.
 echo.
 echo  Nothing was written to your tinySA.
@@ -270,18 +316,18 @@ goto fail
 echo  STOPPED: the copy of your tinySA could not be saved, or it is not the
 echo  right size. It should be %FULLSIZE% bytes.
 echo.
-echo  To keep your tinySA safe, SpecStik was NOT put on it.
+echo  To keep your tinySA safe, %WHAT% was NOT put on it.
 echo  Nothing was written to your tinySA.
 echo.
 echo  Check that you picked the right model at the start. A tinySA Ultra
 echo  picked as the original tinySA, or the other way round, can cause this.
 echo  Then switch the tinySA off, put it in update mode again, and run
-echo  install.bat again.
+echo  %ME% again.
 if exist "%BACKUP%" del "%BACKUP%" >nul 2>&1
 goto fail
 
 :flash_failed
-echo  STOPPED: putting SpecStik on the tinySA did not finish.
+echo  STOPPED: putting %WHAT% on the tinySA did not finish.
 echo.
 echo  Your tinySA is not damaged. Update mode is built into its chip and
 echo  cannot be erased, so you can always try again:
@@ -289,7 +335,7 @@ echo.
 echo    1. Switch the tinySA off.
 echo    2. Put it in update mode again: hold the jog switch in while you
 echo       switch it on.
-echo    3. Run install.bat again. Or run restore.bat to put back the copy
+echo    3. Run %ME% again. Or run restore.bat to put back the copy
 echo       saved a moment ago:
 echo       %BACKUP%
 goto fail
