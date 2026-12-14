@@ -204,8 +204,104 @@ static const struct { const char *label; uint8_t first, count; } ss_groups[] = {
 // "Custom" at the end of a band list: one frequency typed on the keypad, +-500 kHz
 static char ss_cname[16];
 static ss_band_t ss_custom = {ss_cname, 0, 0};
-static const ss_band_t *ss_bd(void) { return S.band < SS_BANDS ? &ss_bands[S.band] : &ss_custom; }
 #define KHZ(k) ((freq_t)(k) * 1000)
+
+// My bands: your own, read from SPECSTIK.bnd in the card root. The built-in
+// list is nearly all amateur, and someone without a licence watches broadcast,
+// commercial, ISM or CB instead. The file is the stock band format the BANDS
+// menu writes, so a .bnd from the stock firmware works if it is renamed:
+//     start, end, level, "name"       Hz, one band per line
+// They are a group of their own, after Other radios and before Custom, and the
+// group is left out when there is no card or no file.
+#ifdef TINYSA4
+#define SS_USER_MAX 16
+#else
+#define SS_USER_MAX 8
+#endif
+#define SS_UNAME 9                                       // as stock BAND_NAME_SIZE: 8 characters
+static ss_band_t ss_user[SS_USER_MAX];
+static uint8_t ss_user_n;
+
+static const ss_band_t *ss_bd(void) {
+  if (S.band < SS_BANDS) return &ss_bands[S.band];
+  if (S.band < SS_BANDS + ss_user_n) return &ss_user[S.band - SS_BANDS];
+  return &ss_custom;
+}
+
+#ifdef __USE_SD_CARD__
+static char ss_user_name[SS_USER_MAX][SS_UNAME];
+static uint8_t ss_user_read;
+static freq_t ss_num(const char **s) {                   // freq_t: 6 GHz does not fit 32 bits
+  freq_t v = 0;
+  while (**s == ' ' || **s == '\t') (*s)++;
+  while (**s >= '0' && **s <= '9') v = v * 10 + (freq_t)(*(*s)++ - '0');
+  return v;
+}
+// One line. Anything that does not parse is skipped: a band list is not the
+// place to report a typo.
+static void ss_bnd_line(const char *l) {
+  if (ss_user_n >= SS_USER_MAX) return;
+  while (*l == ' ' || *l == '\t') l++;
+  if (*l < '0' || *l > '9') return;                      // blank, a # comment, or junk
+  freq_t start = ss_num(&l);
+  if (*l++ != ',') return;
+  freq_t end = ss_num(&l);
+  if (!start || end <= start) return;
+  char *name = ss_user_name[ss_user_n];
+  int n = 0;
+  const char *q = strchr(l, '"');                        // the name, when the line carries one
+  if (q) for (q++; *q && *q != '"' && n < SS_UNAME - 1; ) name[n++] = *q++;
+  if (!n) {                                              // no name: say where it is instead
+    plot_printf(name, SS_UNAME, "%u MHz", (unsigned)(start / 1000000));
+    n = (int)strlen(name);
+  }
+  name[n] = 0;
+  ss_user[ss_user_n].name = name;
+  ss_user[ss_user_n].lo = (uint32_t)(start / 1000);      // the file is Hz, a band is kHz
+  ss_user[ss_user_n].hi = (uint32_t)(end / 1000);
+  ss_user_n++;
+}
+// Read once, the first time a band list is opened: no card or no file costs one
+// try, and power-on is untouched. Uses spi_buffer as sd_card_load_config() does,
+// so it runs between frames and never inside a draw.
+static void ss_load_bands(void) {
+  if (ss_user_read) return;
+  ss_user_read = 1;
+  if (f_mount(fs_volume, "", 1) != FR_OK) return;
+  if (f_open(fs_file, "SPECSTIK.bnd", FA_OPEN_EXISTING | FA_READ) != FR_OK) return;
+  char *buf = (char *)spi_buffer;
+  char line[64];
+  int j = 0;
+  UINT got = 0;
+  while (f_read(fs_file, buf, 512, &got) == FR_OK && got > 0)
+    for (UINT i = 0; i < got; i++) {
+      char c = buf[i];
+      if (c == '\r' || c == '\n') { line[j] = 0; if (j) ss_bnd_line(line); j = 0; continue; }
+      if (j < (int)sizeof line - 1) line[j++] = c;
+    }
+  if (j) { line[j] = 0; ss_bnd_line(line); }             // a last line with no newline
+  f_close(fs_file);
+}
+#else
+static void ss_load_bands(void) {}
+#endif
+
+// Groups on the screen now: the built-in ones, then My bands when there are any
+#define SS_GRPS_N (SS_GROUPS + (ss_user_n ? 1 : 0))
+#ifdef TINYSA4
+#define SS_GEN_TOP MAX_LOW_OUTPUT_FREQ
+#else
+#define SS_GEN_TOP DEFAULT_MAX_FREQ
+#endif
+// Band i of group g. My bands are not sorted, so for the generator this skips
+// the ones it cannot reach rather than cutting the list short at the first.
+static const ss_band_t *ss_grp_band(int g, int i) {
+  if (g < SS_GROUPS) return &ss_bands[ss_groups[g].first + i];
+  if (S.bfor != BF_GEN) return &ss_user[i];
+  for (int k = 0; k < ss_user_n; k++)
+    if (KHZ(ss_user[k].hi) <= SS_GEN_TOP && !i--) return &ss_user[k];
+  return &ss_user[0];
+}
 
 // RFI Hunt ranges
 static const ss_band_t ss_ranges[] = {
@@ -733,14 +829,16 @@ static float ss_plot_top(float peak) {
 //------------------------------------------------------------------------------
 static const char *ss_band_label(int i) {              // "2m\t144 - 148 MHz"
   static char b[32];
-  const ss_band_t *bd = &ss_bands[ss_groups[S.grp].first + i];
+  const ss_band_t *bd = ss_grp_band(S.grp, i);
   if (bd->hi < 30000) plot_printf(b, sizeof b, "%s\t%d.%03d - %d.%03d", bd->name, (int)(bd->lo / 1000), (int)(bd->lo % 1000), (int)(bd->hi / 1000), (int)(bd->hi % 1000));
   else plot_printf(b, sizeof b, "%s\t%d - %d MHz", bd->name, (int)(bd->lo / 1000), (int)((bd->hi + 999) / 1000));
   return b;
 }
 static const char *ss_group_label(int i) {             // "HF\n160m - 10m" -> a list row "HF\t160m - 10m"
   static char b[32];
-  const char *l = i < SS_GROUPS ? ss_groups[i].label : (S.bfor == BF_SCAN || S.bfor == BF_REAL) ? "Custom\nyour range" : "Custom\nyour frequency";
+  const char *l = i < SS_GROUPS ? ss_groups[i].label :
+                  i < SS_GRPS_N ? "My bands\nfrom the card" :
+                  (S.bfor == BF_SCAN || S.bfor == BF_REAL) ? "Custom\nyour range" : "Custom\nyour frequency";
   strncpy(b, l, sizeof b - 1);
   char *nl = strchr(b, '\n');
   if (nl) *nl = '\t';
@@ -759,7 +857,7 @@ static const char *ss_range_row(int i) {
   return b;
 }
 
-static void ss_open_band_list(uint8_t purpose, uint8_t back) { S.bfor = purpose; S.back = back; ss_go(SC_GROUPS); }
+static void ss_open_band_list(uint8_t purpose, uint8_t back) { ss_load_bands(); S.bfor = purpose; S.back = back; ss_go(SC_GROUPS); }
 // Back to the main menu from any screen (the DT mark, or a Menu key), switching off
 // whatever the screen had on: generator output, external gain, the Find noise tone
 static void ss_menu(void) {
@@ -861,15 +959,16 @@ static void scr_home(void) {
 // BAND LIST (TX Check, Band Scan, Is It Real?, Generator)
 //------------------------------------------------------------------------------
 static int ss_band_count(void) {                         // bands in the open group
+  if (S.grp >= SS_GROUPS) {                              // My bands, in file order
+    if (S.bfor != BF_GEN) return ss_user_n;
+    int k = 0;
+    for (int i = 0; i < ss_user_n; i++) if (KHZ(ss_user[i].hi) <= SS_GEN_TOP) k++;
+    return k;
+  }
   int f = ss_groups[S.grp].first, n = ss_groups[S.grp].count;
   if (S.bfor == BF_GEN) {                                // generator: low output only
-#ifdef TINYSA4
-    freq_t top = MAX_LOW_OUTPUT_FREQ;
-#else
-    freq_t top = DEFAULT_MAX_FREQ;
-#endif
     int k = 0;
-    while (k < n && KHZ(ss_bands[f + k].hi) <= top) k++;
+    while (k < n && KHZ(ss_bands[f + k].hi) <= SS_GEN_TOP) k++;
     n = k;
   }
   return n;
@@ -881,11 +980,11 @@ static void ss_real_setup(void);
 static void scr_groups(void) {
   ss_title(ss_job_title[S.bfor], NULL);
   int last = (int)SS_CFG[0] - 1, g = last < SS_HF ? 0 : last < SS_HAM ? 1 : 2;
-  int i = ss_list(SS_GROUPS + 1, S_BAR, ss_group_label, last >= 0 ? g : -1);
-  int k = ss_list_keys(SS_GROUPS + 1, true);
+  int i = ss_list(SS_GRPS_N + 1, S_BAR, ss_group_label, last >= 0 ? g : -1);
+  int k = ss_list_keys(SS_GRPS_N + 1, true);
   if (k == -2) { ss_go(S.back); return; }
   if (k >= 0) i = k;
-  if (i == SS_GROUPS) {                                  // Custom: a range (Scan a band, Is it real?) or one frequency
+  if (i == SS_GRPS_N) {                                  // Custom: a range (Scan a band, Is it real?) or one frequency
     if (S.bfor == BF_SCAN) ss_man_start();
     else if (S.bfor == BF_REAL) ss_real_setup();
     else ss_keypad(KT_FREQ);
@@ -893,13 +992,14 @@ static void scr_groups(void) {
 }
 // Second tap: the band
 static void scr_bands(void) {
-  ss_title(ss_job_title[S.bfor], ss_groups[S.grp].label[0] == 'H' ? "HF" : S.grp == 1 ? "VHF / UHF" : "Other radios");
-  int n = ss_band_count(), f = ss_groups[S.grp].first;
-  int i = ss_list(n, S_BAR, ss_band_label, (int)SS_CFG[0] - 1 - f);
+  bool mine = S.grp >= SS_GROUPS;
+  ss_title(ss_job_title[S.bfor], mine ? "My bands" : ss_groups[S.grp].label[0] == 'H' ? "HF" : S.grp == 1 ? "VHF / UHF" : "Other radios");
+  int n = ss_band_count(), f = mine ? 0 : ss_groups[S.grp].first;
+  int i = ss_list(n, S_BAR, ss_band_label, mine ? -1 : (int)SS_CFG[0] - 1 - f);
   int k = ss_list_keys(n, true);
   if (k == -2) { ss_go(SC_GROUPS); return; }
   if (k >= 0) i = k;
-  if (i >= 0) ss_band_chosen(f + i);
+  if (i >= 0) ss_band_chosen(mine ? SS_BANDS + (int)(ss_grp_band(S.grp, i) - ss_user) : f + i);
 }
 
 static void ss_scan_start(void);
@@ -1391,10 +1491,13 @@ static void scr_gen(void) {
   char b[40];
   ss_title("Test a receiver", ss_bd()->name);
   int y = S_TOP, bw = SW / 7, bh = ss_font_h(T_BIG) + 3 * S_PAD;
+  if (S.band >= SS_HAM)                                  // Other radios, My bands and Custom
+    ss_line(S_PAD, y, 0, T_SMALL, C_WARN, "Not a ham band. Check you may transmit here.");
+  else
 #ifdef TINYSA4
-  ss_line(S_PAD, y, 0, T_SMALL, C_MUTED, "Signal comes out of the RF jack (not CAL).");
+    ss_line(S_PAD, y, 0, T_SMALL, C_MUTED, "Signal comes out of the RF jack (not CAL).");
 #else
-  ss_line(S_PAD, y, 0, T_SMALL, C_MUTED, "Signal comes out of the LOW jack.");
+    ss_line(S_PAD, y, 0, T_SMALL, C_MUTED, "Signal comes out of the LOW jack.");
 #endif
   y += LINE_H(T_SMALL);
   bool ch = false;

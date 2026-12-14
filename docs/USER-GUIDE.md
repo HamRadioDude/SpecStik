@@ -92,6 +92,33 @@ On Windows with the install kit, run `restore.bat` and pick a copy from the `bac
 - **Calibration status:** the top bar says **Cal OK** when Level Cal has been done, and **No cal** in red when it has not. On the Basic, Cal OK is left out where the bar is full.
 - **Battery:** the level is shown at the top right of every screen. The percentage is a rough figure worked out from the battery voltage, and it reads high while the tinySA is charging.
 
+## Your own bands
+
+The built-in bands are the amateur ones, plus a few others. If the bands you
+watch are broadcast, commercial, ISM, pagers or something else, put them in a
+file called **SPECSTIK.bnd** in the root of the microSD card, one band per line:
+
+    start, end, level, "name"
+
+Frequencies are in **Hz**, `level` is ignored (write `0`), and the name is up to
+8 characters, which is what a row shows. Lines that do not start with a digit are
+skipped, so comments and blank lines are fine. Up to 16 bands on the Ultra, 8 on
+the Basic. For example:
+
+    87500000, 108000000, 0, "FM"
+    118000000, 137000000, 0, "Air"
+    476425000, 477412500, 0, "UHF CB"
+
+They appear as a group of their own, **My bands**, after Other radios. The group
+is left out when there is no card or no file.
+
+This is the same format the stock firmware's BANDS menu saves, so a `.bnd` file
+from the stock firmware works if you rename it to `SPECSTIK.bnd`. The file is read
+once, the first time you open a band list, so put the card in before you start.
+
+Check your own country's allocations: they vary, and a band plan from somewhere
+else will send you to the wrong place.
+
 ## The screens
 
 ### Check my radio
