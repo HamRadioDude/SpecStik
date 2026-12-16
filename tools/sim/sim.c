@@ -196,6 +196,7 @@ int main(int argc, char **argv) {
   S.hrange = 0; S.peak = -70.0f; S.maxhold = -55.0f; ss_go(SC_HUNT); S.newdata = true; show(dir, "12-rfi-hunt");
   ss_go(SC_HUNT_RANGE); show(dir, "12a-noise-ranges");
   S.hscr = SC_TX_LIVE; ss_go(SC_HELP); show(dir, "25-help");
+  SS_CFG[3] |= 0x40; S.hscr = SC_TX_LIVE; ss_go(SC_HELP); show(dir, "25b-help-landscape"); SS_CFG[3] &= ~0x60;
   ss_go(SC_SETTINGS); show(dir, "13-settings");
   SS_CFG[3] |= 0x40; ss_go(SC_HOME); show(dir, "13e-home-landscape");
   ss_go(SC_SETTINGS); show(dir, "13f-settings-landscape");
@@ -234,6 +235,7 @@ int main(int argc, char **argv) {
   ss_handoff(SWEEP_SELFTEST);
   for (int i = 0; i < 12; i++) ss_test_result(i, i == 7 ? 2 : 1, i == 7 ? "Signal level " : "");
   save(dir, "24-self-test");
+  ss_busy_done(); save(dir, "24b-self-test-done");
 #endif
   return 0;
 }

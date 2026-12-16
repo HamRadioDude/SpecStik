@@ -1678,6 +1678,7 @@ bool ss_draw(bool flush);
 void ss_poll(bool completed);
 void ss_test_result(int i, int status, const char *cause);
 void ss_test_screen(void);
+void ss_busy_done(void);
 bool ss_active(void);
 void ss_enter(void);
 void ss_start(void);

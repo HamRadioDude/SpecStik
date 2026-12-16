@@ -1537,6 +1537,15 @@ static void ss_busy_head(bool cal) {
   ss_text(SW / 2, S_PAD, 1, T_BIG, C_WHITE, C_BLACK, cal ? "Level Cal is running" : "Self Test is running");
   ss_text(SW / 2, S_PAD + LINE_H(T_BIG), 1, T_SMALL, C_WHITE, C_BLACK, "Leave the cable connected and wait.");
 }
+// From the stock routines when they finish, before "Touch screen to continue": the
+// title no longer says running (#5). Only the title lines, the results stay.
+void ss_busy_done(void) {
+  if (!S.active || S.scr != SC_BUSY) return;
+  bool cal = !(sweep_mode & SWEEP_SELFTEST);
+  ss_fill(0, 0, SW, S_PAD + LINE_H(T_BIG) + LINE_H(T_SMALL), C_BLACK);
+  ss_text(SW / 2, S_PAD, 1, T_BIG, C_WHITE, C_BLACK, cal ? "Level Cal finished" : "Self Test finished");
+  ss_text(SW / 2, S_PAD + LINE_H(T_BIG), 1, T_SMALL, C_WHITE, C_BLACK, "Touch the screen to go back.");
+}
 static void ss_orient(uint8_t o);
 static void ss_handoff(uint8_t mode) {
   ss_orient(0);                                      // the stock routines draw in landscape
@@ -1642,6 +1651,7 @@ static void scr_settings(void) {
   }
 }
 
+static bool ss_tx_scr(uint8_t s);
 // HELP: one short page for the screen it was opened from (tap the top bar)
 static void scr_help(void) {
   const char *t;
@@ -1666,7 +1676,9 @@ static void scr_help(void) {
   default:
     t = "Tap a row to change it. Level Cal makes the readings exact. Self Test checks that the tinySA works."; break;
   }
-  ss_para(S_TOP, T_BIG, C_TEXT, t);
+  int y = ss_para(S_TOP, T_BIG, C_TEXT, t);
+  if (ss_tx_scr(h) && SS_SCREEN < 2)                     // set to portrait, yet this screen is sideways (#14)
+    ss_para(y + S_PAD, T_SMALL, C_PARA, "Always sideways, to fit the harmonics table.");
   if (ss_back()) { S.scr = S.hscr; S.dirty = true; S.live = false; }   // not ss_go(): the marker stays
 }
 

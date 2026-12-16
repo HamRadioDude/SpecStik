@@ -7546,6 +7546,9 @@ void selftest(int test)
       goto quit;
     }
 //    draw_all(TRUE);
+#ifdef SS_ONLY
+    ss_busy_done();                             // the title said "running" to the end (#5)
+#endif
     ili9341_set_foreground(LCD_BRIGHT_COLOR_GREEN);
     ili9341_drawstring_7x13("Self test complete", 50, 202);
     ili9341_drawstring_7x13("Touch screen to continue", 50, 215);
@@ -8629,6 +8632,9 @@ low_level:
 quit:
 #ifdef TINYSA4
   config.ultra = old_ultra;
+#endif
+#ifdef SS_ONLY
+  ss_busy_done();
 #endif
   ili9341_drawstring_7x13("Touch screen to continue", 40, CAL_MSG_Y + 40);
   wait_user();
