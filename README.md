@@ -187,10 +187,10 @@ SpecStik runs on every model the stock tinySA firmware (V1.4345) supports. The U
 
 | Model | Hardware | File | Tested on hardware? |
 |---|---|---|---|
-| tinySA (Basic) | all versions | SpecStik-Basic | 0.4.0-pre on one unit (tinySA v0.3): starts, live traces, USB, Level Cal, Self Test. Readings not yet checked. |
-| tinySA Ultra ZS405 | V0.4.5.1 | SpecStik-Ultra | 0.3.0-pre on one unit: starts and shows the Home screen. Other screens and readings not yet reported. |
-| tinySA Ultra+ ZS406 | V0.4.6 | SpecStik-Ultra | not yet |
-| tinySA Ultra+ ZS407 | V0.5.4 | SpecStik-Ultra | not yet |
+| tinySA (Basic) | all versions | SpecStik-Basic | 0.8.3-test on a v0.3 unit: every screen on the checklist, Self Test, and readings within about 1 dB of a calibrated analyzer on the LOW jack. The HIGH jack read 4 dB low at one point; more checks wanted. |
+| tinySA Ultra ZS405 | V0.4.5.1 | SpecStik-Ultra | 0.8.3-test on three units: starts with calibration kept, readings within about 1 dB of a calibrated analyzer, SD card update works. |
+| tinySA Ultra+ ZS406 | V0.4.6 | SpecStik-Ultra | 0.6.1-pre and later: starts and runs. One unit read about 2 dB low; being looked into. |
+| tinySA Ultra+ ZS407 | V0.5.4 | SpecStik-Ultra | 0.8.3-test on two units: readings within about 1 dB of a calibrated analyzer, watts and harmonics checked. |
 
 **Have one of these? Please try SpecStik and report back in [Issues](../../issues)**, even if everything works. Copies and clones aren't supported.
 
@@ -199,6 +199,8 @@ SpecStik runs on every model the stock tinySA firmware (V1.4345) supports. The U
 **Bug reports and feature requests: please use [GitHub Issues](../../issues)**, not YouTube comments or email. Everything stays in one place, nothing gets forgotten, and others can see what's already reported or planned.
 
 Include your model (Basic, Ultra or Ultra+), its hardware version (CONFIG > VERSION) and the SpecStik version (Home screen, top right).
+
+**Want to help test?** [docs/TESTING.md](docs/TESTING.md) is a step-by-step list for each new release. No test equipment needed for most of it.
 
 ## Support
 

@@ -44,7 +44,7 @@ The Basic build now works the way DipStick does on the NanoVNA: SpecStik is the 
 
 The steps below are for the Ultra. The Basic has no SD card: use the USB (DFU) steps with the Basic file.
 
-Your settings and calibration stay as they are.
+Your settings and calibration stay as they are. One exception: a tinySA that was still on old stock firmware (V1.3 or earlier) may show **No cal** in the top bar afterwards. Run Level Cal once from Settings > Calibrate and it shows **Cal OK** again.
 
 **On Windows: the install kit (easiest, any model)**
 
@@ -72,7 +72,7 @@ The kit includes `dfu-util.exe` and `libusb-1.0.dll` from dfu-util 0.11, unchang
 
 **Over USB (DFU)**
 
-1. Put the tinySA in DFU mode: CONFIG > DFU, or hold the jog switch while switching it on.
+1. Put the tinySA in DFU mode: CONFIG > DFU, or hold the jog switch while switching it on. On some original tinySA (Basic) units holding the jog switch does not work; use CONFIG > DFU in the stock menu instead.
 2. Flash the file with dfu-util or any STM32 DFU tool:
 
        dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D SpecStik-Ultra-<version>.bin
@@ -131,7 +131,7 @@ A spectrum analyzer can show signals that are not really there. Pick a band (or 
 
 Pick a ham band and see what is on it. Tap the graph to put a marker on a signal; **Peak** jumps to the strongest one. The frequency and level of the marker are shown at the top. The scale on the left is the level in dBm (10 dB per line), and the numbers under the graph are the start, middle and end frequency in MHz.
 
-**Custom**, at the end of the band list, opens **Manual** for a range of your own, for example the aircraft band.
+**Custom**, at the end of the band list, is for a range of your own, for example the aircraft band. It asks for a start and stop frequency first (type them and tap **Done**), then shows that range in **Manual**.
 
 Bands above the normal range (800 MHz on the Ultra, 900 MHz on the Ultra+) need Ultra mode. SpecStik asks before turning it on, because readings up there are less exact and ghost signals are more likely.
 
