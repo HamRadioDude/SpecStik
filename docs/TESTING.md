@@ -71,6 +71,7 @@ Each release fixes or adds a few things. These are the most useful to check, bec
 - [ ] Basic: Self Test and Level Cal say **finished** when they're done (step 3.1).
 - [ ] Check my radio Help mentions that the screen is always sideways (step 2.11).
 - [ ] The version number over USB (`info` or `version`) matches the Home screen. Fixes #22.
+- [ ] **New: waterfall.** Settings > Waterfall, turn it On. Scan a band and Manual show a scrolling colour history under the graph, newest at the top. Strong signals show as bright lines. Is it real? stays as before. Try it in portrait and landscape. From #25, thanks to Damien0505. Not yet tried on a Basic.
 
 ## How to report
 

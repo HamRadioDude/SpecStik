@@ -40,6 +40,7 @@ void ili9341_bulk(int x, int y, int w, int h);
 void ili9341_fill(int x, int y, int w, int h);
 void ili9341_set_background(uint16_t idx);
 void ili9341_clear_screen(void);
+void ili9341_read_memory(int x, int y, int w, int h, uint16_t *out);
 #define LCD_BG_COLOR 0
 
 int plot_printf(char *str, int size, const char *fmt, ...);

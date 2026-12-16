@@ -25,6 +25,9 @@ void ili9341_bulk(int x, int y, int w, int h) { for (int i = 0; i < w * h; i++) 
 void ili9341_fill(int x, int y, int w, int h) { for (int i = 0; i < w * h; i++) put(x + i % w, y + i / w, background_color); }
 void ili9341_set_background(uint16_t idx) { (void)idx; background_color = 0; }
 void ili9341_clear_screen(void) { memset(fb, 0, sizeof fb); }
+void ili9341_read_memory(int x, int y, int w, int h, uint16_t *out) {   // the waterfall reads the screen back (#25)
+  for (int i = 0; i < w * h; i++) { int px = x + i % w, py = y + i / w; out[i] = (px >= 0 && py >= 0 && px < fbw && py < fbh) ? fb[py * fbw + px] : 0; }
+}
 int plot_printf(char *str, int size, const char *fmt, ...) {
   va_list ap; va_start(ap, fmt); int n = vsnprintf(str, size, fmt, ap); va_end(ap); return n;
 }
@@ -182,6 +185,11 @@ int main(int argc, char **argv) {
   set_sweep_frequency(ST_START, 143800000); set_sweep_frequency(ST_STOP, 148200000);
   spectrum(m, d, 3);
   S.bfor = BF_SCAN; S.peak = -38.0f; ss_go(SC_SCAN); S.mark = ss_peak(false); show(dir, "08-band-scan");
+  SS_CFG[3] |= SSF_WFALL; ss_go(SC_SCAN); S.dirty = true; ss_render();
+  for (int k = 0; k < 120; k++) {                     // a weak signal drifting across, so the history shows
+    int j = (k * 7) % sweep_points; float o = actual_t[j]; if (o < -80.0f) actual_t[j] = -70.0f;
+    S.newdata = true; ss_render(); actual_t[j] = o; }
+  save(dir, "08d-band-scan-waterfall"); SS_CFG[3] &= ~SSF_WFALL;
   // Is It Real?
   S.fmark = 145150000; S.verdict = RV_OVERLOAD; S.step = 3; ss_go(SC_REAL); show(dir, "09-is-it-real");
   S.verdict = RV_REAL; S.fmark = 146520000; show(dir, "10-real-signal");
