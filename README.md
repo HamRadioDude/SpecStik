@@ -211,6 +211,7 @@ SpecStik is free. If it helps you, you can [buy me a coffee](https://buymeacoffe
 - tinySA firmware: Erik Kaashoek, <https://github.com/erikkaashoek/tinySA>
 - NanoVNA firmware, which the tinySA firmware grew from: edy555
 - DipStick screen and font code: <https://github.com/HamRadioDude/NanoVNA-DipStick>
+- Everyone who tested, reported bugs, sent code and ideas: see [CONTRIBUTORS.md](CONTRIBUTORS.md)
 
 SpecStik is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
 
