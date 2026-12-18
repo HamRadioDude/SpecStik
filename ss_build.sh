@@ -29,6 +29,14 @@ for t in F072 F303; do
   if [ $t = F303 ]; then p=tinySA4; n=Ultra; else p=tinySA; n=Basic; fi
   make -j8 TARGET=$t VERSION="${p}_${UPSTREAM}-SpecStik-${SS_VERSION}" >/dev/null
   cp build/$p.bin release/SpecStik-$n-$SS_VERSION.bin
+  if [ $t = F303 ]; then              # the SD card flasher runs from RAM and must call nothing in flash (#35)
+    bad=$(arm-none-eabi-objdump -d -j .ram4_init build/$p.elf | grep -E '\s(bl|blx|b|b\.w|b\.n)\s+[0-9a-f]+ <' | grep -v -E '<fwu_' || true)
+    if [ -n "$bad" ]; then
+      echo "the SD card flasher calls code in flash, which an update erases:" >&2
+      echo "$bad" >&2
+      exit 1
+    fi
+  fi
   if [ $t = F303 ]; then              # set the trailer CRC so the SD card update checks the file
     python3 -I tools/fw_crc.py release/SpecStik-$n-$SS_VERSION.bin
     if [ "$(tail -c 4 release/SpecStik-$n-$SS_VERSION.bin | od -An -tx1 | tr -d ' \n')" = "ffffffff" ]; then

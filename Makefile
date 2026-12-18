@@ -348,5 +348,8 @@ endif
 # Deepest stack path grows 64 bytes (installing firmware from the SD card), so main.c's
 # Ultra waThread1 is 64 bytes larger.
 ifeq ($(TARGET),F303)
-$(OBJDIR)/ff.o $(OBJDIR)/fw_update.o: CFLAGS += -Os
+$(OBJDIR)/ff.o: CFLAGS += -Os
+# Not fw_update.o: its flasher runs from RAM while flash is erased and must not call into flash.
+# Built for size, GCC turned a loop into a memset call there, and an SD card update to any
+# other firmware failed near the end (issue #35). ss_build.sh checks for such calls.
 endif
