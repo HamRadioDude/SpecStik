@@ -133,6 +133,8 @@ Pick a ham band and see what is on it. Tap the graph to put a marker on a signal
 
 **Custom**, at the end of the band list, is for a range of your own, for example the aircraft band. It asks for a start and stop frequency first (type them and tap **Done**), then shows that range in **Manual**.
 
+**Waterfall:** turn it on in Settings, and the lower half of Scan a band and Manual becomes a waterfall: each sweep adds a line at the top and the older ones move down, so you can see what comes and goes over time. Dark is the noise floor, through blue and red to yellow for the strongest signals. It is the easiest way to catch a signal that is only there now and then, which a live trace shows for an instant and then loses. Settings keeps your choice.
+
 Bands above the normal range (800 MHz on the Ultra, 900 MHz on the Ultra+) need Ultra mode. SpecStik asks before turning it on, because readings up there are less exact and ghost signals are more likely.
 
 ### Test a receiver

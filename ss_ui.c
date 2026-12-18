@@ -229,6 +229,7 @@ static const struct { const char *name; uint8_t atten; } ss_powers[] = {
 #define SS_CFG ((uint8_t *)&config.dummy)
 #define SSF_SOUND 0x01
 #define SSF_CEPT  0x08                                  // harmonic limits: CEPT instead of FCC
+#define SSF_WFALL 0x80                                  // Settings > Waterfall
 #define SSF_HALF  0x80                                  // SS_CFG[1] holds the pads in half dB (older configs: whole dB)
 static float ss_cfg_atten(void) { return (SS_CFG[3] & SSF_HALF) ? SS_CFG[1] * 0.5f : SS_CFG[1]; }
 static void ss_cfg_set_atten(float a) { SS_CFG[1] = (uint8_t)(a * 2 + 0.5f); SS_CFG[3] |= SSF_HALF; }
@@ -720,6 +721,49 @@ static void ss_plot(int px, int py, int pw, int ph, float top) {
     ili9341_bulk(px + x0, py, c, ph);
   }
 }
+
+// Waterfall band under the spectrum, 0 when off. Carved out of the plot area by
+// ss_plot_area(), so the frequency labels move down with it.
+static int ss_wf_h;
+
+// A level to a waterfall colour: black, blue, magenta, red, then yellow.
+static pixel_t ss_wf_colour(float v, float top) {
+  int t = (int)((v - top + 80.0f) * 255.0f / 80.0f);      // the same 80 dB the spectrum shows
+  if (t < 0) t = 0; else if (t > 255) t = 255;
+  int r = t < 96 ? 0 : t < 192 ? (t - 96) * 8 / 3 : 255;
+  int g = t < 192 ? 0 : (t - 192) * 4;
+  int b = t < 96 ? t * 8 / 3 : t < 192 ? 255 - (t - 96) * 8 / 3 : 0;
+  if (g > 255) g = 255;
+  return RGB565(r, g, b);
+}
+
+// The display's own memory is the history: read the band back, put it down one
+// row, then draw the newest sweep along the top. That costs no RAM, which is
+// the only reason this fits. Advanced once per sweep, not once per repaint.
+static void ss_waterfall(int px, int py, int pw, int ph, float top) {
+  if (ph < 2 || pw > SPI_BUFFER_SIZE) return;
+  int m = SPI_BUFFER_SIZE / pw;                          // rows that fit the scratch buffer
+  if (m > ph - 1) m = ph - 1;
+  int y = py + ph - 1 - m;
+  for (; y >= py; y -= m) {                              // bottom up, so nothing is moved twice
+    ili9341_read_memory(px, y, pw, m, spi_buffer);
+    ili9341_bulk(px, y + 1, pw, m);
+  }
+  for (y += m - 1; y >= py; y--) {                       // rows the blocks did not cover
+    ili9341_read_memory(px, y, pw, 1, spi_buffer);
+    ili9341_bulk(px, y + 1, pw, 1);
+  }
+  int n = sweep_points;
+  pixel_t *b = spi_buffer;
+  for (int x = 0; x < pw; x++) {                         // the newest sweep, binned as ss_plot does
+    int i0 = x * (n - 1) / pw, i1 = (x + 1) * (n - 1) / pw;
+    float v = -200.0f;
+    for (int i = i0; i <= i1 && i < n; i++) if (actual_t[i] > v) v = actual_t[i];
+    *b++ = ss_wf_colour(v, top);
+  }
+  ili9341_bulk(px, py, pw, 1);
+}
+
 static float ss_plot_top(float peak) {
   int t = ((int)(peak + 15.0f) / 10) * 10;
   if (peak + 15.0f < 0) t -= 10;
@@ -1230,6 +1274,12 @@ static void ss_plot_area(void) {
   ss_px = S_PAD + SS_SCALE_W; ss_py = S_TOP + LINE_H(T_BIG);
   ss_pw = SW - S_PAD - ss_px; ss_pw -= ss_pw % 10;
   ss_ph = S_KEYS_Y - ss_py - ss_font_h(T_SMALL) - 4; ss_ph -= ss_ph % 8;
+  ss_wf_h = 0;
+  if ((SS_CFG[3] & SSF_WFALL) && (S.scr == SC_MANUAL || (S.scr == SC_SCAN && S.bfor != BF_REAL))) {
+    int all = ss_ph;
+    ss_ph = (all / 2) & ~7;                              // the spectrum keeps whole 10 dB divisions
+    ss_wf_h = all - ss_ph;
+  }
 }
 static void ss_plot_scales(float top) {
   char b[16];
@@ -1244,7 +1294,7 @@ static void ss_plot_scales(float top) {
   for (int k = 0; k < 3; k++) {                          // start, middle and stop in MHz
     uint32_t khz = (uint32_t)(getFrequency(k * (sweep_points - 1) / 2) / 1000);
     plot_printf(b, sizeof b, k == 2 ? "%d.%03d MHz" : "%d.%03d", (int)(khz / 1000), (int)(khz % 1000));
-    ss_textf(k == 0 ? ss_px : k == 1 ? ss_px + ss_pw / 2 : ss_px + ss_pw, ss_py + ss_ph + 2, k, T_SMALL, C_MUTED, C_BG, ss_pw / 3 - 4, b);
+    ss_textf(k == 0 ? ss_px : k == 1 ? ss_px + ss_pw / 2 : ss_px + ss_pw, ss_py + ss_ph + ss_wf_h + 2, k, T_SMALL, C_MUTED, C_BG, ss_pw / 3 - 4, b);
   }
 }
 
@@ -1263,6 +1313,7 @@ static void ss_scan_body(void) {
   float top = ss_plot_top(S.peak);
   ss_plot_scales(top);
   ss_plot(ss_px, ss_py, ss_pw, ss_ph, top);
+  if (ss_wf_h && S.newdata) ss_waterfall(ss_px, ss_py + ss_ph, ss_pw, ss_wf_h, top);
   S.live = true;
 }
 
@@ -1592,14 +1643,14 @@ static void ss_handoff(uint8_t mode) {                   // run a stock routine,
 // Rows: 0 Theme, 1 Brightness, 2 Sound, 3 Ultra mode, 4 Limits, 5 Calibrate (on the main menu
 // now), 6 Update, 7 Factory reset, 8 About
 #ifdef TINYSA4
-static const uint8_t ss_set_items[] = {0, 9, 1, 2, 3, 4, 6, 7, 8};
+static const uint8_t ss_set_items[] = {0, 9, 10, 1, 2, 3, 4, 6, 7, 8};
 #else
-static const uint8_t ss_set_items[] = {0, 9, 4, 6, 7, 8};  // the Basic has no brightness control, tone or Ultra mode
+static const uint8_t ss_set_items[] = {0, 9, 10, 4, 6, 7, 8};  // the Basic has no brightness control, tone or Ultra mode
 #endif
 #define SS_SET_N ((int)sizeof ss_set_items)
 static int ss_set_item(int i) { return ss_set_items[i]; }
 static const char *ss_set_row(int i) {
-  static const char *const name[] = {"Theme", "Brightness", "Sound", "Ultra mode", "Limits", "Calibrate", "Firmware", "Factory reset", "About", "Screen"};
+  static const char *const name[] = {"Theme", "Brightness", "Sound", "Ultra mode", "Limits", "Calibrate", "Firmware", "Factory reset", "About", "Screen", "Waterfall"};
   static char b[40];
   const char *v = "";
 #ifdef TINYSA4
@@ -1617,6 +1668,7 @@ static const char *ss_set_row(int i) {
   case 6: v = SS_VERSION; break;
   case 8: v = "credits"; break;
   case 9: v = SS_SCREEN == 0 ? "Portrait" : SS_SCREEN == 1 ? "Flipped" : "Landscape"; break;
+  case 10: v = (SS_CFG[3] & SSF_WFALL) ? "On" : "Off"; break;
   }
   plot_printf(b, sizeof b, "%s\t%s", name[i], v);
   return b;
@@ -1648,6 +1700,7 @@ static void scr_settings(void) {
   case 9:                                                // portrait, flipped, landscape; the list redraws turned, on this row
     SS_CFG[3] = (uint8_t)((SS_CFG[3] & ~0x60) | (((SS_SCREEN + 1) % 3) << 5));
     ss_go(SC_SETTINGS); S.focus = 1; S.fresh = 0; return;
+  case 10: SS_CFG[3] ^= SSF_WFALL; break;
   }
 }
 
