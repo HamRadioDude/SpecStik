@@ -169,6 +169,16 @@ int main(int argc, char **argv) {
     S.lastv = 99; ss_go(SC_TX_LIVE); S.newdata = true; show(dir, "06d-tx-70cm-guide");
     S.h[0] = -12.0f; S.lastv = 99; ss_go(SC_TX_LIVE); show(dir, "06e-tx-70cm-above-guide");
     memcpy(S.h, oh, sizeof oh); S.ffund = of; S.band = ob; }
+  // harmonics lost in the noise (#27): one below a floor that is inside the limit, one that can't be judged; then none seen
+  { float oh[SS_HARM]; memcpy(oh, S.h, sizeof oh);
+    S.h[0] = -27.0f; S.h[SS_HARM - 1] = 0.0f; S.hweak = (uint8_t)(1 << (SS_HARM - 1)) | 1;
+    S.lastv = 99; ss_go(SC_TX_LIVE); S.newdata = true; show(dir, "06f-tx-in-the-noise");
+    for (int k = 0; k < SS_HARM; k++) S.h[k] = 0.0f; S.hweak = 15;
+    S.lastv = 99; ss_go(SC_TX_LIVE); S.newdata = true; show(dir, "06g-tx-none-seen");
+    S.hweak = 0; memcpy(S.h, oh, sizeof oh);
+    // a carrier that is there but too weak for this screen (#28)
+    float of = S.fund; S.fund = -17.0f; S.weak = 1; S.lastv = 99; ss_go(SC_TX_LIVE); S.newdata = true; show(dir, "06h-tx-too-weak");
+    S.weak = 0; S.fund = of; }
   { uint8_t ob = S.band; S.band = SS_BANDS; strcpy(ss_cname, "462.600 MHz"); ss_custom.lo = 462100; ss_custom.hi = 463100;
     S.ffund = 462600000; S.lastv = 99; ss_go(SC_TX_LIVE); S.newdata = true; show(dir, "06c-tx-custom"); S.band = ob; }
 #ifdef TINYSA4
@@ -188,6 +198,7 @@ int main(int argc, char **argv) {
   // Generator
   S.band = 9; S.gf = 28400000; S.glevel = 9; S.gon = 1; S.gmod = 1; ss_go(SC_GEN); show(dir, "11-signal-gen");
   S.gtyped = 1; S.gdbm = -47.5f; ss_go(SC_GEN); show(dir, "11b-signal-gen-typed"); S.gtyped = 0;
+  { freq_t of = S.gf; S.gf = 146520000; S.glevel = 1; ss_gen_apply(); ss_go(SC_GEN); show(dir, "11d-signal-gen-floor"); S.gf = of; S.glevel = 9; }
   S.kt = KT_GLEVEL; strcpy(S.kb, "-47.5"); S.kn = 5; ss_go(SC_KEYPAD); show(dir, "11c-keypad-level");
   // RFI Hunt
   set_sweep_frequency(ST_START, 1000000); set_sweep_frequency(ST_STOP, 30000000);

@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.8.4-test"
+#define SS_VERSION "0.8.5-test"
 #endif
 
 //------------------------------------------------------------------------------
@@ -142,6 +142,7 @@ static struct {
   uint8_t band, power, phase, iatt, fclose;          // TX Check; band SS_BANDS = custom
   float atten;                                       // pads fitted, dB (half-dB steps)
   uint8_t gmod, glevel, gstep, gon, gtyped;  // Generator; gtyped: the level was typed (gdbm)
+  uint8_t hweak, weak;                       // Check my radio: harmonics lost in the noise (a bit each); carrier seen but too weak
   float gdbm;
   uint8_t hrange, sound, step, verdict;     // RFI Hunt, Is It Real?
   uint8_t reset_arm, small, lastv, hscr;   // hscr: the screen Help was opened from
@@ -670,14 +671,15 @@ static int ss_peak(bool skip_clock) {
   }
   return best;
 }
-static float ss_max_near(freq_t f, freq_t w) {           // highest level within f +- w
+static float ss_max_side(freq_t f, freq_t w, bool near) {   // highest level within f +- w, or outside it
   float v = -200.0f;
   for (int i = 0; i < sweep_points; i++) {
     freq_t g = getFrequency(i);
-    if (g + w >= f && g <= f + w && actual_t[i] > v) v = actual_t[i];
+    if ((g + w >= f && g <= f + w) == near && actual_t[i] > v) v = actual_t[i];
   }
   return v;
 }
+#define ss_max_near(f, w) ss_max_side(f, w, true)
 
 //------------------------------------------------------------------------------
 // Spectrum plot, drawn in vertical strips through spi_buffer (with grid, no flicker)
@@ -1019,7 +1021,7 @@ static void scr_tx_ready(void) {
     set_external_gain(-(float)S.atten);
     S.iatt = 0;
     if (!ss_need_high(KHZ(ss_bd()->hi))) set_attenuation(0);
-    S.phase = 0; S.fclose = 0; S.fund = -200.0f; for (int k = 0; k < SS_HARM; k++) S.h[k] = -200.0f;
+    S.phase = 0; S.fclose = 0; S.fund = -200.0f; for (int k = 0; k < SS_HARM; k++) S.h[k] = -200.0f; S.hweak = S.weak = 0;
     S.ffund = 0;
     ss_go(SC_TX_LIVE);
   }
@@ -1089,7 +1091,14 @@ static void ss_tx_data(void) {                           // a sweep has finished
       want = want < 0 ? 0 : want > 30 ? 30 : (want + 4) / 5 * 5;
       if (want != S.iatt) { S.iatt = want; set_attenuation(want); return; }
     }
-    if (in < -60.0f || in > 0.0f) return;                // nothing keyed, or too strong: stay here
+    if (in < -60.0f) {                                   // nothing keyed, or a carrier too weak to measure (#28):
+      float n = 0;                                       // one that stands 20 dB out of the rest of the band
+      for (int i = 0; i < sweep_points; i++) n += actual_t[i];
+      S.weak = S.fund > n / sweep_points + 20.0f;
+      return;
+    }
+    S.weak = 0;
+    if (in > 0.0f) return;                               // too strong: stay here
     S.fclose = 1;                                        // the power from a close-up of the carrier, where
     ss_window(S.ffund, 400000);                          // a sweep point lands on its peak
     return;
@@ -1101,7 +1110,13 @@ static void ss_tx_data(void) {                           // a sweep has finished
     S.fund = v;
     S.phase = 1;
   } else {
-    S.h[S.phase - 1] = ss_max_near((freq_t)(S.phase + 1) * S.ffund, 50000);
+    // A harmonic is only seen when it stands out of the noise beside it in the same sweep. Else the
+    // reading is the tinySA's own floor: the harmonic is somewhere below it, and that is all we know (#27)
+    freq_t fh = (freq_t)(S.phase + 1) * S.ffund;
+    float v = ss_max_near(fh, 50000);
+    uint8_t bit = (uint8_t)(1 << (S.phase - 1));
+    S.hweak = v < ss_max_side(fh, 50000, false) + 3.0f ? (S.hweak | bit) : (S.hweak & (uint8_t)~bit);
+    S.h[S.phase - 1] = v;
     S.phase = S.phase < SS_HARM ? S.phase + 1 : 0;
   }
   // next window: a harmonic that can be measured, else back to the band
@@ -1141,7 +1156,14 @@ static void scr_tx_live(void) {
   }
   if (!keyed) {
     ss_textf(SW / 2, y + hh / 3, 1, T_BIG, C_ACCENT, C_BG, cw, "Key the radio now...");
-    ss_textf(SW / 2, y + hh / 3 + LINE_H(T_BIG), 1, T_SMALL, C_MUTED, C_BG, cw, "No signal seen on this band yet.");
+    if (S.weak) {                                        // there, but under what this screen needs (#28)
+      plot_printf(b, sizeof b, "Seeing %d dBm. This needs -60 dBm.", (int)in);
+      ss_textf(SW / 2, y + hh / 3 + LINE_H(T_BIG), 1, T_SMALL, C_WARN, C_BG, cw, b);
+      ss_textf(SW / 2, y + hh / 3 + LINE_H(T_BIG) + LINE_H(T_SMALL), 1, T_SMALL, C_MUTED, C_BG, cw, "Take out some attenuation, or use more power.");
+    } else {
+      ss_textf(SW / 2, y + hh / 3 + LINE_H(T_BIG), 1, T_SMALL, C_MUTED, C_BG, cw, "No signal seen on this band yet.");
+      ss_textf(SW / 2, y + hh / 3 + LINE_H(T_BIG) + LINE_H(T_SMALL), 1, T_SMALL, C_MUTED, C_BG, cw, "");
+    }
     S.live = true;
     return;
   }
@@ -1163,11 +1185,13 @@ static void scr_tx_live(void) {
   else ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, "Input level OK. Keep the radio keyed.");
   y += LINE_H(T_SMALL);
   // Harmonics
-  int worst = HV_NONE, pend = 0, cant = 0, ultra = 0;
+  int worst = HV_NONE, pend = 0, cant = 0, ultra = 0, lost = 0;
   static const char *const hn[] = {"2nd", "3rd", "4th", "5th"};
 #ifdef TINYSA4
 #define HFMT(t) "%s: " t                                 // two columns: 2nd, 3rd | 4th, 5th
+#define HUNDER "under %d"
 #else
+#define HUNDER "under %d dBc"
 #define HFMT(t) "%s harmonic: " t
 #endif
   for (int k = 0; k < SS_HARM; k++) {
@@ -1179,9 +1203,13 @@ static void scr_tx_live(void) {
       static const char *const vn[] = {"", "PASS", "CHECK", "FAIL"};
       static const uint8_t vc[] = {K_TEXT, K_GOOD, K_WARN, K_BAD};
       int hv = ss_harm_verdict(S.ffund, S.fund, S.h[k]);
+      if (S.hweak & (1 << k)) {                          // in the noise: it is below this, which is a PASS only
+        if (hv != HV_PASS) hv = HV_NONE, cant = lost = 1;   // when the noise itself is inside the limit (#27)
+        plot_printf(b, sizeof b, hv ? HFMT(HUNDER) : HFMT("can't see it"), hn[k], -(int)(S.fund - S.h[k] + 0.5f));
+      } else
+        plot_printf(b, sizeof b, HFMT("%d dBc"), hn[k], -(int)(S.fund - S.h[k] + 0.5f));
       if (hv > worst) worst = hv;
-      plot_printf(b, sizeof b, HFMT("%d dBc"), hn[k], -(int)(S.fund - S.h[k] + 0.5f));
-      v = vn[hv]; c = TH[vc[hv]];
+      v = vn[hv]; c = hv ? TH[vc[hv]] : C_MUTED;
     }
 #ifdef TINYSA4
     int x0 = S_PAD + (k / 2) * (SW / 2), hy = y + (k % 2) * LINE_H(T_BIG), colw = SW / 2 - 2 * S_PAD;
@@ -1197,12 +1225,12 @@ static void scr_tx_live(void) {
   y += 2 * LINE_H(T_BIG);
 #endif
   // One plain answer first; redrawn only when it changes
-  int state = pend ? 9 : worst * 2 + cant;
+  int state = pend ? 9 : worst * 2 + cant + lost * 16;
   if (state != S.lastv) {
     static const char *const bt[] = {"POWER MEASURED", "YOUR RADIO LOOKS CLEAN", "CLOSE TO THE LIMIT", "HARMONICS TOO STRONG",
                                      "POWER MEASURED", "CLEAN BY THE GUIDE", "CLOSE TO THE GUIDE", "ABOVE THE GUIDE"};
     static const uint8_t bc[] = {K_PANEL, K_GOOD, K_WARN, K_BAD};
-    const char *t = pend ? "Measuring harmonics..." : (worst == HV_PASS && cant) ? "CLEAN, AS FAR AS I CAN SEE" : bt[worst + (SS_GUIDE(S.ffund) ? 4 : 0)];
+    const char *t = pend ? "Measuring harmonics..." : (worst == HV_PASS && cant) ? "CLEAN, AS FAR AS I CAN SEE" : (worst == HV_NONE && lost) ? "CAN'T SEE THE HARMONICS" : bt[worst + (SS_GUIDE(S.ffund) ? 4 : 0)];
     pixel_t bg = TH[bc[pend ? 0 : worst]], fg = (pend || worst == HV_NONE) ? C_TEXT : worst == HV_FAIL ? C_WHITE : C_BG;
     ss_rfill(S_PAD, by, cw, bh, bg);
     ss_text(SW / 2, by + (bh - ss_font_h(T_BIG)) / 2, 1, T_BIG, fg, bg, t);
@@ -1212,7 +1240,8 @@ static void scr_tx_live(void) {
     ss_textf(S_PAD, y, 0, T_SMALL, C_TEXT, C_KEY, cw, worst == HV_FAIL ? " Next: add 10 dB, check again. Still FAIL? Fit a filter." :
                                                                            " Next: add 10 dB of attenuation and check again.");
   else
-    ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, ultra ? "Turn on Ultra mode in Settings to measure all harmonics." :
+    ss_textf(S_PAD, y, 0, T_SMALL, C_MUTED, C_BG, cw, (lost && !pend) ? "Harmonics lost in the noise. Try 10 dB less attenuation." :
+             ultra ? "Turn on Ultra mode in Settings to measure all harmonics." :
              S.band >= SS_HAM ? "International guide used. Check the rules for your radio." :
              (SS_CFG[3] & SSF_CEPT) ? "CEPT ERC/REC 74-01 limits. Check local rules." :
              SS_GUIDE(S.ffund) ? "No US limit above 225 MHz: international guide used." : "US FCC 97.307 limits. Check local rules.");
@@ -1369,6 +1398,7 @@ static float ss_gen_dbm(void) {
 static void ss_gen_apply(void) {
   set_sweep_frequency(ST_CENTER, S.gf);
   set_sweep_frequency(ST_SPAN, 0);
+  while (!S.gtyped && S.glevel < 9 && ss_gen_dbm() < level_min()) S.glevel++;   // not below what it can send (#36)
   float l = ss_gen_dbm();
   if (l < level_min()) l = level_min();
   if (l > level_max()) l = level_max();
@@ -1423,6 +1453,8 @@ static void scr_gen(void) {
   ss_textf(SW / 2, y + (bh - ss_font_h(T_BIG)) / 2, 1, T_BIG, C_ACCENT, C_BG, fw, b);
   int y3 = y2 + bh + S_PAD;
   ss_textf(SW / 2, y3, 1, T_BIG, S.gon ? C_GOOD : C_MUTED, C_BG, SW - 2 * S_PAD, S.gon ? "OUTPUT ON" : "output off");
+  ss_textf(SW / 2, y3 + LINE_H(T_BIG), 1, T_SMALL, C_MUTED, C_BG, SW - 2 * S_PAD,   // at the floor: say so (#36)
+           ss_gen_dbm() - (S.gtyped ? 0.5f : 6.0f) < level_min() ? "Lowest level it can send. For weaker, add a pad." : "");
   S.live = true;
 }
 
@@ -1693,8 +1725,8 @@ static void scr_health(void) {
   case 0: ss_go(SC_HC_CAL); break;
   case 1: ss_sa((freq_t)HIGH_MIN_FREQ_MHZ * 1000000, (freq_t)HIGH_MAX_FREQ_MHZ * 1000000, false); ss_go(SC_CALH); break;
   case 2: ss_go(SC_HC_TEST); break;
-  case 3: ss_orient(0); touch_cal_exec(); ss_go(SC_HEALTH); break;
-  case 4: ss_orient(0); touch_draw_test(); ss_go(SC_HEALTH); break;
+  case 3: ss_orient(0); touch_wait_release(); touch_cal_exec(); ss_go(SC_HEALTH); break;   // finger off first, or the tap that opened it is taken as the first cross (#37)
+  case 4: ss_orient(0); touch_wait_release(); touch_draw_test(); ss_go(SC_HEALTH); break;
   case 5: set_refer_output(2); ss_go(SC_FREQCAL); break;         // 10 MHz on the calibration output
   }
 #else
@@ -1705,7 +1737,7 @@ static void scr_health(void) {
   switch (i) {
   case 0: ss_go(SC_HC_CAL); break;
   case 1: ss_go(SC_HC_TEST); break;
-  case 2: ss_orient(0); touch_cal_exec(); ss_go(SC_HEALTH); break;
+  case 2: ss_orient(0); touch_wait_release(); touch_cal_exec(); ss_go(SC_HEALTH); break;   // finger off first (#37)
   }
 #endif
 }
