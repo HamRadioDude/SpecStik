@@ -2,7 +2,7 @@
 
 **So easy a "Ham Radio Dude" could do it.**
 
-SpecStik is firmware for the tinySA spectrum analyzer. It adds large, simple screens for the jobs hams do most: checking a transmitter's power and harmonics, scanning a band, sorting real signals from fake ones, testing a receiver and hunting down RFI. All the normal tinySA menus are still there, one tap away.
+SpecStik is firmware for the tinySA spectrum analyzer. It adds large, simple screens for the jobs hams do most: checking a transmitter's power and harmonics, scanning a band, sorting real signals from fake ones, testing a receiver and hunting down RFI. On the Ultra all the normal tinySA menus are still there, one tap away; on the original tinySA a script switches to the stock firmware and back.
 
 It works on both models:
 
@@ -19,7 +19,7 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 >
 > If a build does not start: hold the jog switch while switching the tinySA on to enter DFU mode, then flash a stock tinySA `.bin`. The unit is not harmed.
 
-> **Pre-release.** SpecStik has started and run on one real tinySA Basic and one real tinySA Ultra, each reported by a tester. Nobody has checked its readings against other test equipment yet, so treat PASS / CHECK / FAIL as a guide for now. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
+> **Test build.** Testers have run SpecStik on the original tinySA and on the Ultra ZS405, Ultra+ ZS406 and Ultra+ ZS407, and compared its readings with calibrated analyzers: most were within about 1 dB (see [Tested models](#tested-models)). That is a small number of units, so treat PASS / CHECK / FAIL as a guide and check anything that matters a second way. Please report anything odd (see [Bugs and ideas](#bugs-and-ideas)).
 
 ![Home screen, tinySA Ultra](docs/screenshots/ultra/01-home.png)
 
@@ -27,24 +27,27 @@ SpecStik is built on the [tinySA firmware](https://github.com/erikkaashoek/tinyS
 
 | Screen | What it does |
 |---|---|
-| **Check my radio** (TX Check) | Shows your transmitter's power in watts and its harmonics in dBc (2nd to 5th on the Ultra, 2nd and 3rd on the Basic), with PASS / CHECK / FAIL against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. Bands come in groups (HF, VHF / UHF, Other radios such as GMRS, MURS, Marine and CB); **Custom** takes any frequency. On amateur bands pass / fail uses the FCC or, in Settings, CEPT limits. Where those give no number (above 225 MHz under FCC), and for radios that aren't on a ham band, it judges by the international guide (43 + 10 log P, at most 70 dBc) and says so on screen. |
+| **Check my radio** (TX Check) | Shows your transmitter's power in watts and its harmonics in dBc (2nd to 5th on the Ultra, 2nd and 3rd on the Basic), with PASS / CHECK / FAIL against the US FCC 97.307 limits. It tells you how much attenuation to use, and the whole screen turns red if the signal is strong enough to harm the tinySA. Bands come in groups (HF, VHF / UHF, Other radios such as GMRS, MURS, Marine and CB); **Custom** takes any frequency. On amateur bands pass / fail uses the FCC or, in Settings, CEPT limits. Where those give no number (above 225 MHz under FCC), and for radios that aren't on a ham band, it judges by the international guide (43 + 10 log P, at most 70 dBc) and says so on screen. A harmonic that is lost in the tinySA's own noise is shown as "under" a level or "can't see it", never scored as if it were the radio's, and a carrier that is too weak says how far off it is. |
 | **Is it real?** | Tap a signal and the tinySA runs three quick tests. The answer is REAL SIGNAL, OVERLOAD (made inside the tinySA by a strong signal), INSIDE THE tinySA, or IMAGE / SPUR. |
 | **Scan a band** | Pick a ham band (160m to 33cm; the Ultra also has 23cm and 13cm), see the spectrum, and tap to put a marker on a signal. |
-| **Test a receiver** | A test signal for receivers, set in S-units: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. **Custom** in the band list takes any frequency. |
+| **Test a receiver** | A test signal for receivers, set in S-units or typed in dBm: S9 is -73 dBm below 30 MHz and -93 dBm above. Set the frequency, choose AM or FM, and turn it on or off. **Custom** in the band list takes any frequency. |
 | **Find noise** (RFI hunt) | A big meter with max hold and "hotter / colder" to help you walk toward a noise source. On the Ultra the LNA is on, and an optional tone rises in pitch as the signal gets stronger. **Custom range** leaves out strong stations such as FM broadcast. |
-| **Settings** | A list with the current value beside each row: colour theme, brightness and sound (Ultra), **Calibrate** (guided Level Cal, Self Test, Touch Cal), **Update firmware** and **Factory reset** (for when the trace is a flat line). |
-| **Help** | Tap the top bar of any screen (the **?**) for a short page about that screen. |
-| **Manual** | A range of your own: type a start and stop frequency, set attenuation and RBW. Also reached from **Custom** in the Scan a band list. |
-| **Expert** | The normal tinySA screens and menus. To come back, choose **SPECSTIK** at the top of the main menu. |
-| **About** | Version, credits, and QR codes for Buy Me a Coffee and the Dude Tested YouTube channel. |
+| **Calibrate** | Guided Level Cal, Self Test and Touch Cal; the original tinySA also has Level Cal for the HIGH jack, Touch Test and Frequency cal. |
+| **Settings** | A list with the current value beside each row: colour theme, **Screen** (portrait, flipped or landscape), brightness, sound and Ultra mode (Ultra), **Limits** (FCC or CEPT), **Firmware** (update mode) and **Factory reset** (for when the trace is a flat line). |
+| **Help** | Tap the **?** in the top bar of any screen for a short page about that screen. Tap the **DT** mark at the top left to go straight Home. |
+| **Manual** | A range of your own: type a start and stop frequency, set attenuation and RBW. Also reached from **Custom** in Scan a band. |
+| **Expert** (Ultra) | The normal tinySA screens and menus. It asks before it opens them. To come back, choose **SPECSTIK** at the top of the main menu. |
+| **About** (in Settings) | Version, credits, and QR codes for Buy Me a Coffee and the Dude Tested YouTube channel. |
 
-There are four colour themes, chosen in Settings: **Day** (white with blue, the default), **Dark** (black with yellow), **Blue**, and **CB safe**, a colour-blind safe set that uses blue, yellow and magenta for PASS, CHECK and FAIL instead of green and red. Day, Dark and CB safe follow DipStick's colours. The top bar of every screen shows the battery level (a rough percentage worked out from the battery voltage) and whether Level Cal has been done: **Cal OK**, or **No cal** in red.
+SpecStik is held upright, like a phone, with the jacks at the top; **Settings > Screen** flips it or turns it sideways. Check my radio is always sideways, to fit its harmonics table.
 
-| Day | Dark | Blue |
-|---|---|---|
-| ![](docs/screenshots/ultra/01-home.png) | ![](docs/screenshots/ultra/01b-home-dark.png) | ![](docs/screenshots/ultra/01c-home-blue.png) |
+There are five colour themes, the same five as DipStick, chosen in Settings: **Day** (white with blue, the default), **DT** (black with yellow), **Night** (black with red), **CB safe** (colour-blind safe) and **Phosphor** (green on black). The top bar of every screen shows the battery level (a rough percentage worked out from the battery voltage) and whether Level Cal has been done: **CAL OK** or **NO CAL**.
 
-Every screen works by touch. You can also use the jog switch: up and down move between buttons, a press selects, and a long press goes Back.
+| Day | DT | Night | CB safe | Phosphor |
+|---|---|---|---|---|
+| ![](docs/screenshots/ultra/01-home.png) | ![](docs/screenshots/ultra/01b-home-dt.png) | ![](docs/screenshots/ultra/01c-home-night.png) | ![](docs/screenshots/ultra/01e-home-cb-safe.png) | ![](docs/screenshots/ultra/01d-home-phosphor.png) |
+
+Every screen works by touch. **Back** is always the key at the bottom right. You can also use the jog switch: up and down move the highlight, a press selects, and a long press goes Back.
 
 ### Check my radio (TX Check)
 
@@ -73,7 +76,7 @@ The limits are the US rules for transmitters installed after 2003:
 - under 30 MHz: 43 dB below the carrier
 - 30 to 225 MHz: 60 dB below the carrier; for 25 W and less, 40 dB below and no more than 25 µW, or anything at or under 10 µW
 
-Above 225 MHz there's no fixed US limit, so SpecStik shows the dBc value only. Check your own country's rules.
+Above 225 MHz there's no fixed US limit, so SpecStik judges by the international guide (43 + 10 log P, at most 70 dBc) and says so. The same guide is used for radios that aren't on a ham band. Check your own country's rules.
 
 ### Scan a band, Is it real?, Find noise, Test a receiver
 
@@ -99,7 +102,7 @@ How **Is it real?** decides:
 | How SpecStik fits | **Added on top.** Every stock screen, menu and feature is still there under **Expert**. | **SpecStik takes over the screen**, the way DipStick does on the NanoVNA. There is no room for both. |
 | What you get | All SpecStik screens, plus the complete stock firmware | All SpecStik screens, **Manual** with the HIGH jack as well, and extra calibration screens (Level Cal for the HIGH jack, Touch Test, Frequency cal). The stock menus are not included. |
 | PC control over USB | Unchanged | Unchanged |
-| Going back to stock | Flash a stock `.bin` | Flash a stock `.bin` |
+| Going back to stock | Not needed: Expert. Or `stock.bat`, or flash a stock `.bin` | `stock.bat` in the Windows kit, or flash a stock `.bin` |
 
 On the Ultra nothing is lost: SpecStik is built with the stock firmware's own compiler settings, all stock features are compiled in, and the SpecStik screens use no more stack than the stock screens do.
 
@@ -117,7 +120,7 @@ What is not on the Basic's screen: the waterfall, extra traces, presets, the spe
 |---|---|---|---|
 | ![](docs/screenshots/basic/01-home.png) | ![](docs/screenshots/basic/06-tx-live.png) | ![](docs/screenshots/basic/18-manual.png) | ![](docs/screenshots/basic/13-settings.png) |
 
-**New here? Read the [user manual](docs/SpecStik-User-Manual.pdf)** (PDF, 20 pages): the one safety rule, which file for which tinySA, how to install, and every job step by step with pictures.
+**New here? Read the [user manual](docs/SpecStik-User-Manual.pdf)** (PDF, 30 pages): the one safety rule, which file for which tinySA, how to install, and every job step by step with pictures.
 
 The [user guide](docs/USER-GUIDE.md) explains every screen and how to install, test and go back.
 
@@ -190,7 +193,7 @@ SpecStik runs on every model the stock tinySA firmware (V1.4345) supports. The U
 | tinySA (Basic) | all versions | SpecStik-Basic | 0.8.3-test on a v0.3 unit: every screen on the checklist, Self Test, and readings within about 1 dB of a calibrated analyzer on the LOW jack. The HIGH jack read 4 dB low at one point; more checks wanted. |
 | tinySA Ultra ZS405 | V0.4.5.1 | SpecStik-Ultra | 0.8.3-test on three units: starts with calibration kept, readings within about 1 dB of a calibrated analyzer, SD card update works. |
 | tinySA Ultra+ ZS406 | V0.4.6 | SpecStik-Ultra | 0.6.1-pre and later: starts and runs. One unit read about 2 dB low; being looked into. |
-| tinySA Ultra+ ZS407 | V0.5.4 | SpecStik-Ultra | 0.8.3-test on two units: readings within about 1 dB of a calibrated analyzer, watts and harmonics checked. |
+| tinySA Ultra+ ZS407 | V0.5.4 | SpecStik-Ultra | 0.8.3-test on two units: readings within about 1 dB of a calibrated analyzer, watts and harmonics checked. 0.8.4-test: SD card update to stock and back. 0.8.5-test: Touch Cal, and Check my radio's handling of harmonics in the noise and of a weak carrier. |
 
 **Have one of these? Please try SpecStik and report back in [Issues](../../issues)**, even if everything works. Copies and clones aren't supported.
 
