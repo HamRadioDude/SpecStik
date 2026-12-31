@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.8.5-test"
+#define SS_VERSION "0.8.6-test"
 #endif
 
 //------------------------------------------------------------------------------
@@ -1400,8 +1400,9 @@ static void ss_gen_apply(void) {
   set_sweep_frequency(ST_SPAN, 0);
   while (!S.gtyped && S.glevel < 9 && ss_gen_dbm() < level_min()) S.glevel++;   // not below what it can send (#36)
   float l = ss_gen_dbm();
-  if (l < level_min()) l = level_min();
   if (l > level_max()) l = level_max();
+  if (l < level_min()) l = level_min();
+  if (S.gtyped) S.gdbm = l;
   set_level(l);
   set_modulation(ss_mods[S.gmod]);
   setting.mute = !S.gon;
@@ -1433,8 +1434,9 @@ static void scr_gen(void) {
   if (ss_btn(S_PAD, y, bw, bh, "<", C_KEY, C_TEXT) && S.gf > st) { S.gf -= st; ch = true; }
   if (ss_btn(SW - S_PAD - bw, y, bw, bh, ">", C_KEY, C_TEXT) && S.gf + st <= maxFreq) { S.gf += st; ch = true; }
   int y2 = y + bh + S_PAD;
-  if (ss_btn(S_PAD, y2, bw, bh, "-", C_KEY, C_TEXT) && S.glevel > 1) { S.glevel--; S.gtyped = 0; ch = true; }
-  if (ss_btn(SW - S_PAD - bw, y2, bw, bh, "+", C_KEY, C_TEXT) && S.glevel < 13) { S.glevel++; S.gtyped = 0; ch = true; }
+  // - and +: an S-unit at a time, or 1 dB at a time from a typed level (#40). The limits are in ss_gen_apply
+  if (ss_btn(S_PAD, y2, bw, bh, "-", C_KEY, C_TEXT)) { if (S.gtyped) S.gdbm -= 1.0f; else if (S.glevel > 1) S.glevel--; ch = true; }
+  if (ss_btn(SW - S_PAD - bw, y2, bw, bh, "+", C_KEY, C_TEXT)) { if (S.gtyped) S.gdbm += 1.0f; else if (S.glevel < 13) S.glevel++; ch = true; }
   if (ss_back()) { setting.mute = 1; dirty = true; ss_open_band_list(BF_GEN, SC_HOME); return; }
   if (ss_key(1, ss_mod_names[S.gmod])) { S.gmod = (S.gmod + 1) % 3; ch = true; }
   plot_printf(b, sizeof b, "Step %s", ss_step_names[S.gstep]);
@@ -1951,10 +1953,9 @@ static void ss_keypad_done(bool ok) {
     ss_go(SC_TX_ATTEN); break;
   }
   case KT_GLEVEL:                                        // generator level; set_level() keeps it in range
-    if (ok) {
-      float l = ss_parse_num(S.kb);
-      S.gdbm = l < level_min() ? level_min() : l > level_max() ? level_max() : l;
-      S.gtyped = 1; ss_gen_apply();
+    if (ok) {                                            // nothing typed: back to S-units (it used to mean 0 dBm)
+      S.gdbm = ss_parse_num(S.kb);
+      S.gtyped = S.kb[0] != 0; ss_gen_apply();
     }
     ss_go(SC_GEN); break;
   case KT_STOP:
@@ -1978,7 +1979,7 @@ static void ss_keypad_done(bool ok) {
 }
 static void scr_keypad(void) {
   static const char *const tt[] = {"Start frequency, MHz", "Stop frequency, MHz", "Real level of the signal, dBm", "Measured frequency, MHz", "Frequency, MHz",
-                                   "Pads fitted, dB", "Output level, dBm"};
+                                   "Pads fitted, dB", "dBm (empty: S-units)"};
   ss_title(tt[S.kt], NULL);
   if (S.pass == P_DRAW) ss_textf(SW / 2, S_TOP, 1, T_BIG, C_ACCENT, C_BG, SW - 2 * S_PAD, S.kn ? S.kb : "_");
   int i = ss_grid(16, 4, S_TOP + LINE_H(T_BIG), SH, ss_kp_label, -1);

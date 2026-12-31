@@ -135,6 +135,8 @@ Your settings, calibration and presets stay as they are when you install SpecSti
 > [!WARNING]
 > Windows Defender has flagged a SpecStik kit as `Trojan:Script/Wacatac.B!ml` ([#18](https://github.com/HamRadioDude/SpecStik/issues/18)). That is a false alarm from Defender's machine-learning guess (the `!ml`), which often trips on new zips with scripts in them. The kit holds only plain-text `.bat` scripts you can read first, the firmware, and dfu-util and libusb unchanged. Check the zip against the SHA-256 on the release page. If Defender blocks it, please say so in #18 rather than turning Defender off, or install the `.bin` with any DFU tool instead.
 
+**On Linux or a Mac:** `sh install.sh` in [tools/unix](tools/unix) does the same job with `dfu-util`: copy first, then install, and `stock` and `restore` too. It is new and has not yet been run on a real tinySA; see [issue #39](https://github.com/HamRadioDude/SpecStik/issues/39).
+
 **tinySA Ultra, from the SD card:**
 
 1. Copy `SpecStik-Ultra-<version>.bin` to the root folder of the SD card. You can do this on the tinySA itself with STORAGE > USB DISK; eject the drive when the copy is done.

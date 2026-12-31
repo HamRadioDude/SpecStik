@@ -197,7 +197,15 @@ int main(int argc, char **argv) {
   S.verdict = RV_REAL; S.fmark = 146520000; show(dir, "10-real-signal");
   // Generator
   S.band = 9; S.gf = 28400000; S.glevel = 9; S.gon = 1; S.gmod = 1; ss_go(SC_GEN); show(dir, "11-signal-gen");
-  S.gtyped = 1; S.gdbm = -47.5f; ss_go(SC_GEN); show(dir, "11b-signal-gen-typed"); S.gtyped = 0;
+  S.gtyped = 1; S.gdbm = -47.5f; ss_go(SC_GEN); show(dir, "11b-signal-gen-typed");
+  { // + and - step a typed level by 1 dB and stop at the limits; an empty entry goes back to S-units (#40)
+    float lo = level_min(), hi = level_max();
+    S.gdbm = -47.5f; S.gdbm -= 1.0f; ss_gen_apply(); printf("typed -47.5, minus: %.1f\n", S.gdbm);
+    S.gdbm += 1.0f; S.gdbm += 1.0f; ss_gen_apply(); printf("then plus twice: %.1f\n", S.gdbm);
+    S.gdbm = lo; S.gdbm -= 1.0f; ss_gen_apply(); printf("at floor %.1f, minus: %.1f\n", lo, S.gdbm);
+    S.gdbm = hi; S.gdbm += 1.0f; ss_gen_apply(); printf("at top %.1f, plus: %.1f\n", hi, S.gdbm);
+  }
+  S.gtyped = 0;
   { freq_t of = S.gf; S.gf = 146520000; S.glevel = 1; ss_gen_apply(); ss_go(SC_GEN); show(dir, "11d-signal-gen-floor"); S.gf = of; S.glevel = 9; }
   S.kt = KT_GLEVEL; strcpy(S.kb, "-47.5"); S.kn = 5; ss_go(SC_KEYPAD); show(dir, "11c-keypad-level");
   // RFI Hunt
