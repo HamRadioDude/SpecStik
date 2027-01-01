@@ -343,13 +343,23 @@ endif
 	@ls -l TAGS
 
 
-# SpecStik: the SD-card file system library (FatFs) and the SD firmware update built for size,
-# to make room on the Ultra (about 2.9 KB); the tinySA's own code is built as before.
-# Deepest stack path grows 64 bytes (installing firmware from the SD card), so main.c's
-# Ultra waThread1 is 64 bytes larger.
+# SpecStik: parts of the Ultra firmware built for size, to make room in its flash. None of them is
+# on a speed-critical path; the tinySA's own measuring and drawing code is built as before.
+#
+#  - ff.o: the SD-card file system library (FatFs), about 2.9 KB. The deepest stack path grew
+#    64 bytes (installing firmware from the SD card), so main.c's Ultra waThread1 is 64 bytes larger.
+#  - fw_update.o: the SD card firmware update, about 0.9 KB. Its flasher runs from RAM while flash is
+#    erased, and must not call into flash. Built for size, GCC once turned a loop there into a call
+#    to memset, and an SD card update to any other firmware failed near the end (issue #35). So the
+#    two things that make such calls are turned off here (-fno-tree-loop-distribute-patterns,
+#    -fno-builtin), and ss_build.sh stops a release if the flasher calls anything outside itself.
+#  - the USB parts (device driver, serial port, SD card as a USB disk), about 1.1 KB.
+#
+# -fno-strict-aliasing on the last two: -Os turns strict aliasing on and -Og, which they were built
+# with until now, does not. Keeping it off costs 24 bytes and leaves one less thing changed.
 ifeq ($(TARGET),F303)
+SS_SIZE = -Os -fno-strict-aliasing
 $(OBJDIR)/ff.o: CFLAGS += -Os
-# Not fw_update.o: its flasher runs from RAM while flash is erased and must not call into flash.
-# Built for size, GCC turned a loop into a memset call there, and an SD card update to any
-# other firmware failed near the end (issue #35). ss_build.sh checks for such calls.
+$(OBJDIR)/fw_update.o: CFLAGS += $(SS_SIZE) -fno-tree-loop-distribute-patterns -fno-builtin
+$(OBJDIR)/usb_msc.o $(OBJDIR)/hal_usb.o $(OBJDIR)/hal_usb_lld.o $(OBJDIR)/hal_serial_usb.o $(OBJDIR)/usbcfg.o $(OBJDIR)/hal_buffers.o $(OBJDIR)/hal_queues.o: CFLAGS += $(SS_SIZE)
 endif

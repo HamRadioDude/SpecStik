@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.8.6-test"
+#define SS_VERSION "0.8.7-test"
 #endif
 
 //------------------------------------------------------------------------------
