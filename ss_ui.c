@@ -35,7 +35,7 @@
 #define SS_NAME "SpecStik"
 #endif
 #ifndef SS_VERSION
-#define SS_VERSION "0.8.7-test"
+#define SS_VERSION "0.8.8-test"
 #endif
 
 //------------------------------------------------------------------------------
@@ -1953,9 +1953,11 @@ static void ss_keypad_done(bool ok) {
     ss_go(SC_TX_ATTEN); break;
   }
   case KT_GLEVEL:                                        // generator level; set_level() keeps it in range
-    if (ok) {                                            // nothing typed: back to S-units (it used to mean 0 dBm)
+    if (ok) {                                            // no number typed (empty, or only - or .): back to S-units
+      S.gtyped = false;
+      for (const char *p = S.kb; *p; p++) if (*p >= '0' && *p <= '9') S.gtyped = true;
       S.gdbm = ss_parse_num(S.kb);
-      S.gtyped = S.kb[0] != 0; ss_gen_apply();
+      ss_gen_apply();
     }
     ss_go(SC_GEN); break;
   case KT_STOP:
@@ -1984,7 +1986,9 @@ static void scr_keypad(void) {
   if (S.pass == P_DRAW) ss_textf(SW / 2, S_TOP, 1, T_BIG, C_ACCENT, C_BG, SW - 2 * S_PAD, S.kn ? S.kb : "_");
   int i = ss_grid(16, 4, S_TOP + LINE_H(T_BIG), SH, ss_kp_label, -1);
   if (i < 0) { if (S.pass == P_DRAW) S.live = true; return; }
-  if (i >= 14) { ss_keypad_done(i == 15 && S.kn > 0); return; }
+  // Cancel and OK. OK with nothing typed is Cancel too, except for the generator level, where it means
+  // back to S-units: without the exception the code for that under KT_GLEVEL was never reached (#40)
+  if (i >= 14) { ss_keypad_done(i == 15 && (S.kn > 0 || S.kt == KT_GLEVEL)); return; }
   char c = ss_kp_label(i)[0];
   if (i == 13) S.kn = 0;
   else if (i == 3) { if (S.kn) S.kn--; }

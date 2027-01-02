@@ -122,6 +122,17 @@ static void save(const char *dir, const char *name) {
   overflow = 0;
 }
 
+// Taps on the keypad, through the same path as a finger: key i of the 4 x 4 grid (see scr_keypad and ss_grid)
+static void kp_tap(int i) {
+  S.dirty = true; ss_render();                           // first, so the sizes are those of the way the screen is turned
+  int y0 = S_TOP + LINE_H(T_BIG), gw = (SW - S_PAD) / 4, gh = (SH - y0) / 4;
+  ss_hit(S_PAD + (i % 4) * gw + (gw - S_PAD) / 2, y0 + (i / 4) * gh + (gh - S_PAD) / 2);
+}
+static void kp_taps(const char *t) {
+  static const char keys[] = "789\x01" "456-" "123." "0";
+  for (; *t; t++) kp_tap((int)(strchr(keys, *t) - keys));
+}
+
 static void show(const char *dir, const char *name) {
   S.dirty = true;
   ss_render();
@@ -198,7 +209,7 @@ int main(int argc, char **argv) {
   // Generator
   S.band = 9; S.gf = 28400000; S.glevel = 9; S.gon = 1; S.gmod = 1; ss_go(SC_GEN); show(dir, "11-signal-gen");
   S.gtyped = 1; S.gdbm = -47.5f; ss_go(SC_GEN); show(dir, "11b-signal-gen-typed");
-  { // + and - step a typed level by 1 dB and stop at the limits; an empty entry goes back to S-units (#40)
+  { // + and - step a typed level by 1 dB and stop at the limits (#40)
     float lo = level_min(), hi = level_max();
     S.gdbm = -47.5f; S.gdbm -= 1.0f; ss_gen_apply(); printf("typed -47.5, minus: %.1f\n", S.gdbm);
     S.gdbm += 1.0f; S.gdbm += 1.0f; ss_gen_apply(); printf("then plus twice: %.1f\n", S.gdbm);
@@ -208,6 +219,34 @@ int main(int argc, char **argv) {
   S.gtyped = 0;
   { freq_t of = S.gf; S.gf = 146520000; S.glevel = 1; ss_gen_apply(); ss_go(SC_GEN); show(dir, "11d-signal-gen-floor"); S.gf = of; S.glevel = 9; }
   S.kt = KT_GLEVEL; strcpy(S.kb, "-47.5"); S.kn = 5; ss_go(SC_KEYPAD); show(dir, "11c-keypad-level");
+  { // the keypad by real taps (#40): OK with nothing typed puts the generator back on S-units; everywhere else it is Cancel
+    int bad = 0;
+#define KP_CHECK(what, cond) do { int ok_ = (cond); printf("keypad: %-52s %s\n", what, ok_ ? "ok" : "WRONG"); bad += !ok_; } while (0)
+    S.gtyped = 0; S.glevel = 9; ss_go(SC_GEN);
+    ss_keypad(KT_GLEVEL); kp_taps("-47.5"); kp_tap(15);
+    KP_CHECK("type -47.5, OK: typed level -47.5", S.scr == SC_GEN && S.gtyped && S.gdbm > -47.6f && S.gdbm < -47.4f);
+    ss_keypad(KT_GLEVEL); kp_tap(14);
+    KP_CHECK("Cancel: the typed level stays", S.scr == SC_GEN && S.gtyped && S.gdbm > -47.6f && S.gdbm < -47.4f);
+    ss_keypad(KT_GLEVEL); kp_tap(13); kp_tap(15);
+    KP_CHECK("Clear, OK: back to S-units, S9", S.scr == SC_GEN && !S.gtyped && S.glevel == 9 && ss_gen_dbm() == -73.0f);
+    S.gtyped = 1; S.gdbm = -47.5f; ss_keypad(KT_GLEVEL); kp_tap(15);
+    KP_CHECK("OK straight away: back to S-units", S.scr == SC_GEN && !S.gtyped);
+    S.gtyped = 1; S.gdbm = -47.5f; ss_keypad(KT_GLEVEL); kp_taps("-"); kp_tap(15);
+    KP_CHECK("only a minus sign, OK: back to S-units", S.scr == SC_GEN && !S.gtyped);
+    S.gtyped = 1; S.gdbm = -47.5f; ss_keypad(KT_GLEVEL); kp_taps("60"); kp_tap(3); kp_tap(3); kp_tap(15);
+    KP_CHECK("type 60, Del, Del, OK: back to S-units", S.scr == SC_GEN && !S.gtyped);
+    ss_keypad(KT_GLEVEL); kp_taps("-200"); kp_tap(15);
+    KP_CHECK("type -200, OK: held at the lowest level", S.scr == SC_GEN && S.gtyped && S.gdbm == level_min());
+    S.gtyped = 0;
+    { freq_t f0 = S.mf0, f1 = S.mf1;
+      ss_keypad(KT_START); kp_tap(15);
+      KP_CHECK("start frequency, empty OK: nothing changes", S.scr == SC_MAN_SETUP && S.mf0 == f0 && S.mf1 == f1);
+      ss_keypad(KT_STOP); kp_tap(13); kp_tap(15);
+      KP_CHECK("stop frequency, Clear, OK: nothing changes", S.scr == SC_MAN_SETUP && S.mf0 == f0 && S.mf1 == f1); }
+    { float a = S.atten; ss_keypad(KT_ATTEN); kp_tap(15);
+      KP_CHECK("pads, empty OK: nothing changes", S.scr == SC_TX_ATTEN && S.atten == a); }
+    printf("keypad: %s\n", bad ? "FAILED" : "all ok");
+  }
   // RFI Hunt
   set_sweep_frequency(ST_START, 1000000); set_sweep_frequency(ST_STOP, 30000000);
   float m2[] = {7.08f, 14.2f}, d2[] = {-61.0f, -79.0f};
